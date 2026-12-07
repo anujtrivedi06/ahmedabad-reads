@@ -1,0 +1,123 @@
+---
+import Base from '../../layouts/Base.astro';
+import { pastEvents, upcomingEvents, formatDate, formatTimeRange, clubStats, monthYear } from '../../lib/events.js';
+
+const past = pastEvents();
+const upcoming = upcomingEvents();
+const stats = clubStats();
+---
+
+<Base
+  title="Past Sundays"
+  description={`Every Ahmedabad Reads session so far — ${stats.sessions} Sundays, ${stats.books} books discussed, and where we met each time.`}
+>
+  <section class="section">
+    <div class="wrap">
+      <div class="section__head">
+        <p class="eyebrow">The archive</p>
+        <h1>Past Sundays</h1>
+        <p class="lede">
+          Every session so far — what we read, where we met, and how many turned
+          up. {stats.sessions} Sundays and counting.
+        </p>
+      </div>
+
+      {upcoming.length > 0 && (
+        <div class="upcoming">
+          <p class="eyebrow">Coming up</p>
+          {upcoming.map((e) => (
+            <a class="card upcoming__card" href={`/events/${e.slug}`}>
+              <div>
+                <p class="upcoming__date">{formatDate(e.date)}</p>
+                <h2 class="upcoming__theme">{e.theme}</h2>
+                <p class="upcoming__meta">
+                  {formatTimeRange(e.startTime, e.endTime)} &middot; {e.venue.name}
+                </p>
+              </div>
+              <span class="btn btn--primary">Details &rarr;</span>
+            </a>
+          ))}
+        </div>
+      )}
+
+      {past.length === 0 ? (
+        <p class="lede">No past sessions recorded yet. The first one is coming.</p>
+      ) : (
+        <ol class="timeline">
+          {past.map((e) => (
+            <li class="timeline__item">
+              <div class="timeline__date">
+                <span class="timeline__day">{e.date.split('-')[2]}</span>
+                <span class="timeline__my">{monthYear(e.date)}</span>
+              </div>
+              <div class="timeline__body">
+                <h2 class="timeline__theme">
+                  <a href={`/events/${e.slug}`}>{e.theme}</a>
+                </h2>
+                <p class="timeline__venue">
+                  {e.venue.name}, {e.venue.area}
+                  {e.attendance ? ` · ${e.attendance} people` : ''}
+                </p>
+                <p class="timeline__summary">{e.summary}</p>
+                {e.booksDiscussed?.length > 0 && (
+                  <ul class="booklist">
+                    {e.booksDiscussed.map((b) => (
+                      <li><cite>{b.title}</cite> <span>{b.author}</span></li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  </section>
+</Base>
+
+<style>
+  .upcoming { margin-bottom: clamp(2.5rem, 6vw, 4rem); }
+  .upcoming__card {
+    display: flex; flex-wrap: wrap; gap: 1rem;
+    align-items: center; justify-content: space-between;
+    text-decoration: none; color: inherit;
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .upcoming__card:hover { border-color: var(--accent); }
+  .upcoming__date { font-size: var(--step--1); color: var(--muted); margin: 0 0 .2rem; letter-spacing: .03em; }
+  .upcoming__theme { font-size: var(--step-1); font-style: italic; margin: 0 0 .3rem; }
+  .upcoming__meta { font-size: var(--step--1); color: var(--ink-2); margin: 0; }
+
+  .timeline { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .timeline__item {
+    display: grid;
+    gap: .5rem 1.5rem;
+    padding-block: clamp(1.5rem, 3.5vw, 2.25rem);
+    border-bottom: 1px solid var(--line);
+  }
+  @media (min-width: 40rem) {
+    .timeline__item { grid-template-columns: 5.5rem 1fr; }
+  }
+  .timeline__date { display: flex; gap: .5rem; align-items: baseline; }
+  @media (min-width: 40rem) {
+    .timeline__date { display: grid; gap: 0; align-content: start; text-align: right; }
+  }
+  .timeline__day {
+    font-family: var(--font-display);
+    font-size: var(--step-2);
+    line-height: 1;
+    color: var(--accent-ink);
+  }
+  .timeline__my { font-size: var(--step--1); color: var(--muted); letter-spacing: .04em; }
+  .timeline__theme { font-size: var(--step-1); font-style: italic; margin: 0 0 .3rem; }
+  .timeline__theme a { color: inherit; text-decoration: none; }
+  .timeline__theme a:hover { color: var(--accent-ink); text-decoration: underline; }
+  .timeline__venue { font-size: var(--step--1); color: var(--muted); margin: 0 0 .6rem; }
+  .timeline__summary { color: var(--ink-2); margin: 0 0 .9rem; }
+
+  .booklist { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; font-size: var(--step--1); }
+  .booklist li { color: var(--ink-2); }
+  .booklist cite { font-style: italic; font-weight: 600; color: var(--ink); }
+  .booklist span { color: var(--muted); }
+  .booklist span::before { content: '— '; }
+</style>

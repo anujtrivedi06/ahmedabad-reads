@@ -1,0 +1,209 @@
+---
+import site from '../data/site.json';
+import '../styles/global.css';
+
+const {
+  title,
+  description = site.description,
+  ogImage = '/images/og-default.png',
+  schema = null,
+  wide = false,
+} = Astro.props;
+
+const pageTitle = title ? `${title} — ${site.name}` : `${site.name} — ${site.tagline}`;
+const canonical = new URL(Astro.url.pathname, Astro.site).href.replace(/\/$/, '') || Astro.site.href;
+const ogImageAbs = new URL(ogImage, Astro.site).href;
+const year = new Date().getFullYear();
+
+const nav = [
+  { href: '/#next', label: 'This Sunday' },
+  { href: '/events', label: 'Past Sundays' },
+  { href: '/#how', label: 'How it works' },
+  { href: '/#faq', label: 'FAQ' },
+];
+---
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{pageTitle}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+
+  <!-- Link previews. WhatsApp and Google do not run JavaScript, so these must be
+       rendered into the HTML at build time — which is why this site is pre-built. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content={site.name} />
+  <meta property="og:title" content={title ?? site.name} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={ogImageAbs} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:locale" content="en_IN" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title ?? site.name} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={ogImageAbs} />
+
+  <meta name="theme-color" content="#FBF7F0" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#14110D" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="sitemap" href="/sitemap-index.xml" />
+
+  {schema && <script type="application/ld+json" set:html={JSON.stringify(schema)} />}
+</head>
+
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-head">
+    <div class="wrap site-head__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true">AR</span>
+        <span class="brand__text">
+          <strong>Ahmedabad Reads</strong>
+          <small>Every Sunday</small>
+        </span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="site-nav">
+          {nav.map((item) => (
+            <li><a href={item.href}>{item.label}</a></li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class={wide ? '' : ''}>
+    <slot />
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap site-foot__inner">
+      <div>
+        <p class="site-foot__name">{site.name}</p>
+        <p class="site-foot__tag">{site.tagline}<br />Free, open to everyone, no membership.</p>
+      </div>
+      <nav aria-label="Footer">
+        <ul class="site-foot__links">
+          <li><a href="/">Home</a></li>
+          <li><a href="/events">Past Sundays</a></li>
+          <li><a href={site.instagram} rel="me noopener" target="_blank">Instagram</a></li>
+          <li><a href={site.whatsappGroup} rel="noopener" target="_blank">WhatsApp group</a></li>
+          <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="wrap">
+      <p class="site-foot__fine">&copy; {year} {site.name}. Made in Ahmedabad.</p>
+    </div>
+  </footer>
+</body>
+</html>
+
+<style>
+  .site-head {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .site-head__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: nowrap;
+    padding-block: .6rem;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .65rem;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .brand__mark {
+    display: grid;
+    place-items: center;
+    width: 2.25rem; height: 2.25rem;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: .95rem;
+    letter-spacing: .02em;
+  }
+  .brand__text { display: grid; line-height: 1.15; }
+  .brand__text strong { font-family: var(--font-display); font-size: 1.07rem; font-weight: 600; white-space: nowrap; }
+  .brand__text small { color: var(--muted); font-size: .75rem; letter-spacing: .04em; white-space: nowrap; }
+  .brand { flex: 0 0 auto; }
+
+  /* One non-wrapping row that scrolls sideways on small screens — a wrapping
+     nav turned the sticky header into a quarter of a phone viewport. */
+  .site-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: .25rem .2rem;
+    list-style: none;
+    margin: 0; padding: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+  .site-nav::-webkit-scrollbar { display: none; }
+  .site-nav a {
+    display: block;
+    padding: .4rem .6rem;
+    border-radius: 999px;
+    color: var(--ink-2);
+    text-decoration: none;
+    font-size: var(--step--1);
+    font-weight: 550;
+    white-space: nowrap;
+  }
+  @media (min-width: 40rem) { .site-nav { gap: .25rem .4rem; } .site-nav a { padding: .4rem .7rem; } }
+  .site-nav a:hover { background: var(--paper-2); color: var(--ink); }
+
+  .site-foot {
+    border-top: 1px solid var(--line);
+    background: var(--paper-2);
+    padding-block: clamp(2rem, 5vw, 3.25rem) 1.5rem;
+    margin-top: clamp(2rem, 6vw, 4rem);
+  }
+  .site-foot__inner {
+    display: grid;
+    gap: 1.75rem;
+    padding-bottom: 1.75rem;
+  }
+  @media (min-width: 44rem) {
+    .site-foot__inner { grid-template-columns: 1fr auto; align-items: start; }
+  }
+  .site-foot__name {
+    font-family: var(--font-display);
+    font-size: var(--step-1);
+    margin: 0 0 .35rem;
+  }
+  .site-foot__tag { color: var(--muted); font-size: var(--step--1); margin: 0; }
+  .site-foot__links {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; gap: .5rem;
+    font-size: var(--step--1);
+  }
+  .site-foot__links a { color: var(--ink-2); text-decoration: none; }
+  .site-foot__links a:hover { color: var(--accent-ink); text-decoration: underline; }
+  .site-foot__fine {
+    border-top: 1px solid var(--line);
+    padding-top: 1.25rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: .78rem;
+  }
+</style>

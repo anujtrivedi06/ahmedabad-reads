@@ -1,0 +1,111 @@
+[
+  {
+    "slug": "2026-12-13-silent-reading",
+    "date": "2026-12-13",
+    "startTime": "16:00",
+    "endTime": "18:30",
+    "title": "Sunday Silent Reading",
+    "theme": "Bring the book you keep putting off",
+    "summary": "An hour of quiet reading, then an hour of talking about it. Bring whatever you are reading — or whatever you have been meaning to start.",
+    "venue": {
+      "name": "Sabarmati Riverfront, Flower Park lawn",
+      "area": "Sabarmati Riverfront West",
+      "mapsUrl": "https://maps.google.com/?q=Sabarmati+Riverfront+Flower+Park+Ahmedabad"
+    },
+    "capacity": 30,
+    "cover": "/images/og-default.png",
+    "bring": [
+      "Any book — physical, Kindle, phone, all fine",
+      "Something to sit on if you prefer the grass",
+      "Water. Ahmedabad is Ahmedabad."
+    ],
+    "schedule": [
+      { "time": "4:00", "what": "Gather, chai, introductions" },
+      { "time": "4:30", "what": "Silent reading — one hour, phones away" },
+      { "time": "5:30", "what": "Open circle: what you read, what you thought" },
+      { "time": "6:30", "what": "Wrap up, book swapping for whoever is around" }
+    ]
+  },
+  {
+    "slug": "2026-11-29-silent-reading",
+    "date": "2026-11-29",
+    "startTime": "16:00",
+    "endTime": "18:30",
+    "title": "Sunday Silent Reading",
+    "theme": "Short stories week",
+    "summary": "A smaller, wind-blown session on the lawn. A lot of Munro, one Saadat Hasan Manto, and an argument about whether short stories count as a 'real' read.",
+    "venue": {
+      "name": "Law Garden",
+      "area": "Ellisbridge",
+      "mapsUrl": "https://maps.google.com/?q=Law+Garden+Ahmedabad"
+    },
+    "attendance": 18,
+    "cover": "/images/og-default.png",
+    "booksDiscussed": [
+      { "title": "Dear Life", "author": "Alice Munro" },
+      { "title": "Selected Stories", "author": "Saadat Hasan Manto" },
+      { "title": "Interpreter of Maladies", "author": "Jhumpa Lahiri" }
+    ]
+  },
+  {
+    "slug": "2026-11-22-silent-reading",
+    "date": "2026-11-22",
+    "startTime": "16:00",
+    "endTime": "18:30",
+    "title": "Sunday Silent Reading",
+    "theme": "Non-fiction, reluctantly",
+    "summary": "Our biggest session so far. Six first-timers, and the discussion ran forty minutes past closing.",
+    "venue": {
+      "name": "Kankaria Lakefront",
+      "area": "Maninagar",
+      "mapsUrl": "https://maps.google.com/?q=Kankaria+Lakefront+Ahmedabad"
+    },
+    "attendance": 27,
+    "cover": "/images/og-default.png",
+    "booksDiscussed": [
+      { "title": "The Anarchy", "author": "William Dalrymple" },
+      { "title": "Why We Sleep", "author": "Matthew Walker" },
+      { "title": "Annihilation of Caste", "author": "B. R. Ambedkar" }
+    ]
+  },
+  {
+    "slug": "2026-11-15-silent-reading",
+    "date": "2026-11-15",
+    "startTime": "16:00",
+    "endTime": "18:30",
+    "title": "Sunday Silent Reading",
+    "theme": "Whatever you have got",
+    "summary": "A quiet one. Rain held off. Three people finished a book in a single sitting, which felt like a record.",
+    "venue": {
+      "name": "Law Garden",
+      "area": "Ellisbridge",
+      "mapsUrl": "https://maps.google.com/?q=Law+Garden+Ahmedabad"
+    },
+    "attendance": 14,
+    "cover": "/images/og-default.png",
+    "booksDiscussed": [
+      { "title": "Em and the Big Hoom", "author": "Jerry Pinto" },
+      { "title": "Piranesi", "author": "Susanna Clarke" }
+    ]
+  },
+  {
+    "slug": "2026-11-08-silent-reading",
+    "date": "2026-11-08",
+    "startTime": "16:00",
+    "endTime": "18:30",
+    "title": "Sunday Silent Reading — first ever",
+    "theme": "The first one",
+    "summary": "Nine people, one bench, no idea what we were doing. It worked.",
+    "venue": {
+      "name": "Law Garden",
+      "area": "Ellisbridge",
+      "mapsUrl": "https://maps.google.com/?q=Law+Garden+Ahmedabad"
+    },
+    "attendance": 9,
+    "cover": "/images/og-default.png",
+    "booksDiscussed": [
+      { "title": "Normal People", "author": "Sally Rooney" },
+      { "title": "The Ministry of Utmost Happiness", "author": "Arundhati Roy" }
+    ]
+  }
+]

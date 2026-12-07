@@ -1,0 +1,14 @@
+{
+  "name": "Ahmedabad Reads",
+  "shortName": "AhmReads",
+  "tagline": "A reading club that meets every Sunday.",
+  "description": "Ahmedabad Reads is a free, open reading club. Every Sunday we meet, read quietly together for an hour, then talk about what we read. Bring any book. No reading list, no membership, no fee.",
+  "city": "Ahmedabad",
+  "founded": "2026",
+  "rsvpFormUrl": "https://docs.google.com/forms/d/e/REPLACE_WITH_YOUR_FORM_ID/viewform",
+  "rsvpFormEmbedUrl": "https://docs.google.com/forms/d/e/REPLACE_WITH_YOUR_FORM_ID/viewform?embedded=true",
+  "instagram": "https://instagram.com/ahmedabadreads",
+  "whatsappGroup": "https://chat.whatsapp.com/REPLACE_WITH_INVITE_CODE",
+  "email": "hello@ahmedabadreads.in",
+  "organiser": "Ahmedabad Reads"
+}

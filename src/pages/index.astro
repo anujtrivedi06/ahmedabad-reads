@@ -1,0 +1,492 @@
+---
+import Base from '../layouts/Base.astro';
+import site from '../data/site.json';
+import {
+  nextEvent, pastEvents, clubStats,
+  formatDate, formatDateShort, formatTimeRange, relativeDay, schemaDateTime,
+} from '../lib/events.js';
+
+const next = nextEvent();
+// Until a real Google Form is pasted into site.json we show a setup notice
+// rather than embedding a form URL that 404s.
+const formReady = !site.rsvpFormEmbedUrl.includes('REPLACE_WITH');
+const recent = pastEvents().slice(0, 3);
+const stats = clubStats();
+
+// Google indexes this and can surface the session as an event result.
+const schema = next
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: `${next.title} — ${site.name}`,
+      description: next.summary,
+      startDate: schemaDateTime(next.date, next.startTime),
+      endDate: schemaDateTime(next.date, next.endTime),
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: {
+        '@type': 'Place',
+        name: next.venue.name,
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: site.city,
+          addressRegion: 'Gujarat',
+          addressCountry: 'IN',
+        },
+      },
+      organizer: { '@type': 'Organization', name: site.name, url: Astro.site?.href },
+      isAccessibleForFree: true,
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'INR',
+        availability: 'https://schema.org/InStock',
+        url: new URL(`/events/${next.slug}`, Astro.site).href,
+      },
+    }
+  : null;
+
+const faqs = [
+  {
+    q: 'Do I need to have read anything beforehand?',
+    a: 'No. There is no set book and no reading list. Bring whatever you are reading, or whatever you have been meaning to start. Half the point is the hour of quiet to actually begin it.',
+  },
+  {
+    q: 'I do not know anyone. Is that weird?',
+    a: 'Most people come alone the first time. The first hour is silent reading, so there is no pressure to make conversation before you are ready. We do introductions at the start so nobody is standing around unsure.',
+  },
+  {
+    q: 'Is there a fee?',
+    a: 'No. It is free and always will be. You pay for your own chai if we are at a cafe.',
+  },
+  {
+    q: 'What kind of books do people bring?',
+    a: 'Everything. Literary fiction, Gujarati poetry, business books, manga, textbooks during exam season. Nobody is judging your choice — and a Kindle or a phone counts.',
+  },
+  {
+    q: 'Can I come late or leave early?',
+    a: 'Yes. Plenty of people join after the reading hour for the discussion. Just slip in quietly if we have already started reading.',
+  },
+  {
+    q: 'How do I keep up with where it is each week?',
+    a: 'The venue changes, so check this page on Saturday or Sunday morning. Joining the WhatsApp group is the easiest way to get the weekly update.',
+  },
+];
+---
+
+<Base schema={schema}>
+
+  <!-- ================= HERO / NEXT SESSION ================= -->
+  <section class="hero" id="next">
+    <div class="wrap">
+      {next ? (
+        <div class="hero__grid">
+          <div class="hero__main">
+            <p class="pill">{relativeDay(next.date)}</p>
+            <h1 class="hero__date">{formatDate(next.date)}</h1>
+            <p class="hero__theme">{next.theme}</p>
+            <p class="lede hero__summary">{next.summary}</p>
+
+            <div class="hero__cta">
+              <a class="btn btn--primary" href="#rsvp">Tell us you're coming</a>
+              <a class="btn btn--ghost" href={`/events/${next.slug}.ics`}>Add to calendar</a>
+            </div>
+          </div>
+
+          <aside class="hero__card card">
+            <dl class="meta-list">
+              <div>
+                <dt>Time</dt>
+                <dd>{formatTimeRange(next.startTime, next.endTime)}</dd>
+              </div>
+              <div>
+                <dt>Where</dt>
+                <dd>
+                  {next.venue.name}<br />
+                  <span class="muted">{next.venue.area}</span><br />
+                  <a href={next.venue.mapsUrl} target="_blank" rel="noopener">Open in Maps &rarr;</a>
+                </dd>
+              </div>
+              <div>
+                <dt>Cost</dt>
+                <dd>Free. Just turn up.</dd>
+              </div>
+              {next.capacity && (
+                <div>
+                  <dt>Space</dt>
+                  <dd>We plan for about {next.capacity} people</dd>
+                </div>
+              )}
+            </dl>
+            <p class="hero__card-note">
+              Venue changes weekly — check here before you leave home.
+            </p>
+          </aside>
+        </div>
+      ) : (
+        <div class="hero__empty">
+          <p class="pill pill--quiet">No session scheduled</p>
+          <h1 class="hero__date">Next Sunday is being planned</h1>
+          <p class="lede">
+            We meet most Sundays. The next date and venue will appear here as soon as
+            it is fixed — the WhatsApp group gets it first.
+          </p>
+          <div class="hero__cta">
+            <a class="btn btn--primary" href={site.whatsappGroup} target="_blank" rel="noopener">
+              Join the WhatsApp group
+            </a>
+            <a class="btn btn--ghost" href="/events">See past Sundays</a>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <!-- ================= STATS ================= -->
+  {stats.sessions > 0 && (
+    <section class="strip">
+      <div class="wrap strip__inner">
+        <div class="strip__item">
+          <strong>{stats.sessions}</strong>
+          <span>Sundays so far</span>
+        </div>
+        <div class="strip__item">
+          <strong>{stats.attendance}</strong>
+          <span>Seats filled</span>
+        </div>
+        <div class="strip__item">
+          <strong>{stats.books}</strong>
+          <span>Books discussed</span>
+        </div>
+        <div class="strip__item">
+          <strong>&#8377;0</strong>
+          <span>Always free</span>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- ================= RSVP ================= -->
+  <section class="section" id="rsvp">
+    <div class="wrap wrap--narrow">
+      <div class="section__head">
+        <p class="eyebrow">RSVP</p>
+        <h2>Let us know you're coming</h2>
+        <p class="lede">
+          It is not compulsory — you can simply turn up. But a rough headcount tells us
+          how much space to hold, and it means we notice if you are new.
+        </p>
+      </div>
+
+      {formReady ? (
+        <>
+          <div class="form-shell">
+            <iframe
+              src={site.rsvpFormEmbedUrl}
+              title="RSVP form for the next Ahmedabad Reads session"
+              loading="lazy"
+              class="form-embed"
+            >Loading…</iframe>
+          </div>
+          <p class="form-fallback">
+            Form not loading? <a href={site.rsvpFormUrl} target="_blank" rel="noopener">Open it in a new tab &rarr;</a>
+          </p>
+        </>
+      ) : (
+        <div class="form-setup card">
+          <p class="pill pill--quiet">Setup needed</p>
+          <h3>Connect your Google Form</h3>
+          <p>
+            Open your RSVP form &rarr; <strong>Send</strong> &rarr; the <strong>&lt;&gt;</strong> embed
+            tab, copy the <code>src</code> URL, and paste it into
+            <code>src/data/site.json</code> as <code>rsvpFormEmbedUrl</code>.
+            Put the normal share link in <code>rsvpFormUrl</code>.
+          </p>
+          <p class="form-setup__note">
+            This notice disappears automatically once those two values no longer say
+            <code>REPLACE_WITH…</code>.
+          </p>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <!-- ================= HOW IT WORKS ================= -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="section__head">
+        <p class="eyebrow">How a Sunday goes</p>
+        <h2>Two and a half hours, loosely held</h2>
+      </div>
+
+      {next?.schedule ? (
+        <ol class="runsheet">
+          {next.schedule.map((row, i) => (
+            <li class="runsheet__row">
+              <span class="runsheet__num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span class="runsheet__time">{row.time}</span>
+              <span class="runsheet__what">{row.what}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <ol class="runsheet">
+          <li class="runsheet__row"><span class="runsheet__num" aria-hidden="true">01</span><span class="runsheet__time">4:00</span><span class="runsheet__what">Gather, chai, introductions</span></li>
+          <li class="runsheet__row"><span class="runsheet__num" aria-hidden="true">02</span><span class="runsheet__time">4:30</span><span class="runsheet__what">Silent reading — one hour, phones away</span></li>
+          <li class="runsheet__row"><span class="runsheet__num" aria-hidden="true">03</span><span class="runsheet__time">5:30</span><span class="runsheet__what">Open circle: what you read, what you thought</span></li>
+          <li class="runsheet__row"><span class="runsheet__num" aria-hidden="true">04</span><span class="runsheet__time">6:30</span><span class="runsheet__what">Wrap up, book swapping for whoever is around</span></li>
+        </ol>
+      )}
+
+      <div class="grid grid--2 bring-grid">
+        <div class="card">
+          <h3>What to bring</h3>
+          <ul class="ticks">
+            {(next?.bring ?? [
+              'Any book — physical, Kindle, phone, all fine',
+              'Something to sit on if you prefer the grass',
+              'Water',
+            ]).map((b) => <li>{b}</li>)}
+          </ul>
+        </div>
+        <div class="card card--accent">
+          <h3>If it's your first time</h3>
+          <p>
+            Come anyway. You do not need to have finished anything, know anyone, or
+            have opinions ready. Find whoever is holding a stack of books — that is us.
+          </p>
+          <p class="mt">
+            <a href={site.whatsappGroup} target="_blank" rel="noopener">Join the WhatsApp group &rarr;</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RECENT ================= -->
+  {recent.length > 0 && (
+    <section class="section" id="past">
+      <div class="wrap">
+        <div class="section__head section__head--row">
+          <div>
+            <p class="eyebrow">Recently</p>
+            <h2>Past Sundays</h2>
+          </div>
+          <a class="btn btn--ghost" href="/events">See all {stats.sessions} &rarr;</a>
+        </div>
+
+        <div class="grid grid--3">
+          {recent.map((e) => (
+            <a class="card ecard" href={`/events/${e.slug}`}>
+              <p class="ecard__date">{formatDateShort(e.date)}</p>
+              <h3 class="ecard__title">{e.theme}</h3>
+              <p class="ecard__summary">{e.summary}</p>
+              <p class="ecard__foot">
+                {e.attendance ? `${e.attendance} people` : 'Read more'}
+                {e.booksDiscussed?.length ? ` · ${e.booksDiscussed.length} books` : ''}
+              </p>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- ================= ABOUT ================= -->
+  <section class="section" id="about">
+    <div class="wrap wrap--narrow">
+      <p class="eyebrow">About</p>
+      <h2>What this is</h2>
+      <div class="stack prose">
+        <p>
+          {site.name} is a reading club in {site.city}. Every Sunday we meet somewhere
+          public, read quietly together for an hour, and then talk about whatever we
+          each happened to be reading.
+        </p>
+        <p>
+          There is no set book, no membership, no fee, and no expectation that you
+          finish anything. The idea is simpler than a book club: most people want to
+          read more than they do, and reading is easier in a room where everyone else
+          is also reading.
+        </p>
+        <p>
+          Anyone can come. Students, people who have not finished a book since school,
+          people who read three a week. Bring what you have.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FAQ ================= -->
+  <section class="section" id="faq">
+    <div class="wrap wrap--narrow">
+      <div class="section__head">
+        <p class="eyebrow">Questions</p>
+        <h2>Before you come</h2>
+      </div>
+      <div class="faq">
+        {faqs.map((f) => (
+          <details class="faq__item">
+            <summary>{f.q}</summary>
+            <div class="faq__a"><p>{f.a}</p></div>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CTA ================= -->
+  <section class="section cta-band">
+    <div class="wrap wrap--narrow cta-band__inner">
+      <h2>See you Sunday</h2>
+      <p class="lede">
+        The weekly venue goes out in the WhatsApp group first. Photos and what we read
+        end up on Instagram.
+      </p>
+      <div class="hero__cta">
+        <a class="btn btn--primary" href={site.whatsappGroup} target="_blank" rel="noopener">WhatsApp group</a>
+        <a class="btn btn--ghost" href={site.instagram} target="_blank" rel="noopener">Instagram</a>
+      </div>
+    </div>
+  </section>
+
+</Base>
+
+<style>
+  .hero { padding-block: clamp(2.5rem, 7vw, 5rem) clamp(2rem, 5vw, 3.5rem); }
+  .hero__grid { display: grid; gap: clamp(1.5rem, 4vw, 3rem); align-items: start; }
+  @media (min-width: 56rem) {
+    .hero__grid { grid-template-columns: minmax(0, 1.5fr) minmax(17rem, .9fr); }
+  }
+  .hero__date { margin: .85rem 0 .35rem; }
+  .hero__theme {
+    font-family: var(--font-display);
+    font-size: var(--step-2);
+    font-style: italic;
+    color: var(--accent-ink);
+    margin: 0 0 1rem;
+  }
+  .hero__summary { max-width: 46ch; }
+  .hero__cta { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.75rem; }
+  .hero__card { position: sticky; top: 5.5rem; }
+  .hero__card-note {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+    font-size: var(--step--1);
+    color: var(--muted);
+  }
+  .muted { color: var(--muted); }
+
+  .strip { border-block: 1px solid var(--line); background: var(--paper-2); }
+  .strip__inner {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+    padding-block: clamp(1.4rem, 3vw, 2rem);
+  }
+  @media (min-width: 46rem) { .strip__inner { grid-template-columns: repeat(4, 1fr); } }
+  .strip__item { display: grid; gap: .1rem; }
+  .strip__item strong {
+    font-family: var(--font-display);
+    font-size: var(--step-3);
+    font-weight: 600;
+    line-height: 1;
+  }
+  .strip__item span { font-size: var(--step--1); color: var(--muted); }
+
+  .form-shell {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .form-embed { display: block; width: 100%; height: 42rem; border: 0; }
+  .form-fallback { margin-top: .9rem; font-size: var(--step--1); color: var(--muted); }
+  .form-setup { border-style: dashed; }
+  .form-setup h3 { margin: .75rem 0 .6rem; }
+  .form-setup p { color: var(--ink-2); }
+  .form-setup code {
+    font-size: .88em;
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: .1em .35em;
+  }
+  .form-setup__note { font-size: var(--step--1); color: var(--muted); margin-top: .9rem; }
+
+  .runsheet {
+    list-style: none;
+    margin: 0 0 clamp(2rem, 5vw, 3rem);
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  .runsheet__row {
+    display: grid;
+    grid-template-columns: 2.2rem 4.2rem 1fr;
+    gap: .75rem;
+    align-items: baseline;
+    padding-block: .95rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .runsheet__num { font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .runsheet__time {
+    font-family: var(--font-display);
+    font-size: var(--step-1);
+    color: var(--accent-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .runsheet__what { color: var(--ink-2); }
+
+  .bring-grid { align-items: start; }
+  .card--accent { background: var(--accent-wash); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .card h3 { margin-bottom: .75rem; }
+  .mt { margin-top: 1rem; }
+
+  .section__head--row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: end;
+    justify-content: space-between;
+  }
+
+  .ecard { text-decoration: none; color: inherit; display: grid; gap: .5rem; align-content: start; transition: border-color .15s ease, transform .15s ease; }
+  .ecard:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .ecard__date { font-size: var(--step--1); color: var(--muted); margin: 0; letter-spacing: .03em; }
+  .ecard__title { font-size: var(--step-1); font-style: italic; margin: 0; }
+  .ecard__summary { font-size: var(--step--1); color: var(--ink-2); margin: 0; }
+  .ecard__foot { font-size: var(--step--1); color: var(--accent-ink); font-weight: 600; margin: .25rem 0 0; }
+
+  .prose p { color: var(--ink-2); }
+
+  .faq { border-top: 1px solid var(--line); }
+  .faq__item { border-bottom: 1px solid var(--line); }
+  .faq__item summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 1.1rem 2rem 1.1rem 0;
+    font-weight: 600;
+    position: relative;
+  }
+  .faq__item summary::-webkit-details-marker { display: none; }
+  .faq__item summary::after {
+    content: '+';
+    position: absolute;
+    right: .25rem; top: 50%;
+    transform: translateY(-50%);
+    font-size: 1.4rem;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .faq__item[open] summary::after { content: '\2013'; }
+  .faq__item summary:hover { color: var(--accent-ink); }
+  .faq__a { padding-bottom: 1.2rem; color: var(--ink-2); max-width: var(--measure); }
+  .faq__a p { margin: 0; }
+
+  .cta-band { background: var(--paper-2); border-top: 1px solid var(--line); }
+  .cta-band__inner { text-align: center; }
+  .cta-band__inner .lede { margin-inline: auto; }
+  .cta-band .hero__cta { justify-content: center; }
+</style>

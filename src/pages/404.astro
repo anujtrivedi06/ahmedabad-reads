@@ -1,0 +1,22 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Page not found" description="That page does not exist.">
+  <section class="section">
+    <div class="wrap wrap--narrow nf">
+      <p class="eyebrow">404</p>
+      <h1>That page isn't here</h1>
+      <p class="lede">
+        The link may be out of date — we rewrite this site most weeks.
+      </p>
+      <div class="nf__cta">
+        <a class="btn btn--primary" href="/">This Sunday</a>
+        <a class="btn btn--ghost" href="/events">Past Sundays</a>
+      </div>
+    </div>
+  </section>
+</Base>
+<style>
+  .nf { padding-block: clamp(2rem, 8vw, 5rem); }
+  .nf__cta { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.75rem; }
+</style>

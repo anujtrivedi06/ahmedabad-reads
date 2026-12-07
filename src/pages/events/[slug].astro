@@ -1,0 +1,153 @@
+---
+import Base from '../../layouts/Base.astro';
+import site from '../../data/site.json';
+import { allEvents, isPast, formatDate, formatTimeRange, relativeDay, schemaDateTime } from '../../lib/events.js';
+
+export function getStaticPaths() {
+  return allEvents().map((event) => ({ params: { slug: event.slug }, props: { event } }));
+}
+
+const { event } = Astro.props;
+const past = isPast(event);
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'Event',
+  name: `${event.theme} — ${site.name}`,
+  description: event.summary,
+  startDate: schemaDateTime(event.date, event.startTime),
+  endDate: schemaDateTime(event.date, event.endTime),
+  eventStatus: 'https://schema.org/EventScheduled',
+  eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+  location: {
+    '@type': 'Place',
+    name: event.venue.name,
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: site.city,
+      addressRegion: 'Gujarat',
+      addressCountry: 'IN',
+    },
+  },
+  organizer: { '@type': 'Organization', name: site.name, url: Astro.site?.href },
+  isAccessibleForFree: true,
+};
+---
+
+<Base
+  title={`${event.theme} — ${formatDate(event.date)}`}
+  description={event.summary}
+  ogImage={event.cover?.endsWith('.png') || event.cover?.endsWith('.jpg') ? event.cover : '/images/og-default.png'}
+  schema={schema}
+>
+  <article class="section">
+    <div class="wrap wrap--narrow">
+      <p class="back"><a href="/events">&larr; All Sundays</a></p>
+
+      <p class={past ? 'pill pill--quiet' : 'pill'}>
+        {past ? 'Past session' : relativeDay(event.date)}
+      </p>
+
+      <h1 class="ev__title">{event.theme}</h1>
+      <p class="ev__date">{formatDate(event.date)} &middot; {formatTimeRange(event.startTime, event.endTime)}</p>
+      <p class="lede">{event.summary}</p>
+
+      <div class="card ev__card">
+        <dl class="meta-list">
+          <div>
+            <dt>Where</dt>
+            <dd>
+              {event.venue.name}<br />
+              <span class="muted">{event.venue.area}</span><br />
+              <a href={event.venue.mapsUrl} target="_blank" rel="noopener">Open in Maps &rarr;</a>
+            </dd>
+          </div>
+          {past && event.attendance && (
+            <div><dt>Turnout</dt><dd>{event.attendance} people came</dd></div>
+          )}
+          {!past && event.capacity && (
+            <div><dt>Space</dt><dd>We plan for about {event.capacity} people</dd></div>
+          )}
+          <div><dt>Cost</dt><dd>Free</dd></div>
+        </dl>
+
+        {!past && (
+          <div class="ev__cta">
+            <a class="btn btn--primary" href="/#rsvp">Tell us you're coming</a>
+            <a class="btn btn--ghost" href={`/events/${event.slug}.ics`}>Add to calendar</a>
+          </div>
+        )}
+      </div>
+
+      {!past && event.schedule?.length > 0 && (
+        <section class="ev__block">
+          <h2>How the afternoon runs</h2>
+          <ol class="runsheet">
+            {event.schedule.map((row) => (
+              <li class="runsheet__row">
+                <span class="runsheet__time">{row.time}</span>
+                <span class="runsheet__what">{row.what}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {!past && event.bring?.length > 0 && (
+        <section class="ev__block">
+          <h2>What to bring</h2>
+          <ul class="ticks">{event.bring.map((b) => <li>{b}</li>)}</ul>
+        </section>
+      )}
+
+      {past && event.booksDiscussed?.length > 0 && (
+        <section class="ev__block">
+          <h2>What we read</h2>
+          <ul class="booklist">
+            {event.booksDiscussed.map((b) => (
+              <li><cite>{b.title}</cite> <span>{b.author}</span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {past && (
+        <section class="ev__block ev__next">
+          <p>
+            This one has already happened.
+            <a href="/#next"> See what's on this Sunday &rarr;</a>
+          </p>
+        </section>
+      )}
+    </div>
+  </article>
+</Base>
+
+<style>
+  .back { font-size: var(--step--1); margin-bottom: 1.5rem; }
+  .back a { color: var(--muted); text-decoration: none; }
+  .back a:hover { color: var(--accent-ink); }
+  .ev__title { font-size: var(--step-3); font-style: italic; margin: .8rem 0 .4rem; }
+  .ev__date { color: var(--muted); font-size: var(--step--1); letter-spacing: .03em; margin-bottom: 1.1rem; }
+  .ev__card { margin-block: clamp(1.75rem, 4vw, 2.5rem); }
+  .ev__cta { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.5rem; padding-top: 1.35rem; border-top: 1px solid var(--line); }
+  .ev__block { margin-top: clamp(2rem, 5vw, 3rem); }
+  .ev__block h2 { font-size: var(--step-2); margin-bottom: 1rem; }
+  .muted { color: var(--muted); }
+
+  .runsheet { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .runsheet__row {
+    display: grid; grid-template-columns: 4.2rem 1fr; gap: .9rem;
+    align-items: baseline; padding-block: .9rem; border-bottom: 1px solid var(--line);
+  }
+  .runsheet__time { font-family: var(--font-display); font-size: var(--step-1); color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+  .runsheet__what { color: var(--ink-2); }
+
+  .booklist { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+  .booklist li { color: var(--ink-2); }
+  .booklist cite { font-style: italic; font-weight: 600; color: var(--ink); }
+  .booklist span { color: var(--muted); }
+  .booklist span::before { content: '— '; }
+
+  .ev__next { padding-top: 1.5rem; border-top: 1px solid var(--line); color: var(--muted); }
+</style>
