@@ -1,6 +1,16 @@
 /* ===========================================================
    Ahmedabad Reads — design tokens
    Warm paper, ink, one terracotta accent. Mobile-first.
+
+   LIGHT ONLY, deliberately. The club's logo is fine dark line
+   work and pastel flowers on cream; it has no transparency and
+   cannot be recoloured, so on a dark ground it reads as a bright
+   sticker stuck to someone else's page. The brand is paper, and
+   the site should be the same material.
+
+   The dark palette is kept below but not applied. Reinstating it
+   means more than flipping these values back on: the logo needs a
+   transparent, light-on-dark variant first, or the header breaks.
    =========================================================== */
 
 :root {
@@ -33,6 +43,7 @@
   --measure:   64ch;
 }
 
+/* Retained for reference. See the note above before re-enabling.
 @media (prefers-color-scheme: dark) {
   :root {
     --paper:       #14110D;
@@ -48,6 +59,12 @@
     --shadow:      0 1px 2px rgba(0, 0, 0, .4), 0 10px 30px -14px rgba(0, 0, 0, .7);
   }
 }
+*/
+
+/* Tells the browser to render form controls, scrollbars and the like
+   in their light variants. Without it a visitor whose phone is in dark
+   mode gets dark native widgets on a cream page. */
+:root { color-scheme: light; }
 
 *, *::before, *::after { box-sizing: border-box; }
 

@@ -51,8 +51,9 @@ const nav = [
   <meta name="twitter:description" content={description} />
   <meta name="twitter:image" content={ogImageAbs} />
 
-  <meta name="theme-color" content="#FBF7F0" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#14110D" media="(prefers-color-scheme: dark)" />
+  <!-- One value: the site is light whatever the device prefers, so the
+       browser chrome should match the page rather than the phone. -->
+  <meta name="theme-color" content="#FBF7F0" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="sitemap" href="/sitemap-index.xml" />
 
