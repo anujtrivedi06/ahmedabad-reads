@@ -189,32 +189,32 @@ const faqs = [
       </div>
 
       {formReady ? (
-        <>
-          <div class="form-shell">
-            <iframe
-              src={site.rsvpFormEmbedUrl}
-              title="RSVP form for the next Ahmedabad Reads session"
-              loading="lazy"
-              class="form-embed"
-            >Loading…</iframe>
-          </div>
-          <p class="form-fallback">
-            Form not loading? <a href={site.rsvpFormUrl} target="_blank" rel="noopener">Open it in a new tab &rarr;</a>
+        <div class="rsvp-cta">
+          <!--
+            A link, not an embedded iframe. The embed rendered a white Google
+            Forms panel in the middle of a dark page, and nothing can be done
+            about that from here: cross-origin styling is a browser security
+            boundary, and Forms' own themes only offer pale tints.
+
+            It also means Google's scripts load for every visitor rather than
+            only for the people who choose to RSVP.
+          -->
+          <a class="btn btn--primary rsvp-cta__btn" href={site.rsvpFormUrl}
+             target="_blank" rel="noopener">
+            Fill the RSVP form &rarr;
+          </a>
+          <p class="rsvp-cta__note">
+            Opens a Google Form in a new tab. Takes under a minute — name,
+            number, email.
           </p>
-        </>
+        </div>
       ) : (
         <div class="form-setup card">
-          <p class="pill pill--quiet">Setup needed</p>
-          <h3>Connect your Google Form</h3>
+          <p class="pill pill--quiet">RSVP is not open yet</p>
+          <h3>No form for this session</h3>
           <p>
-            Open your RSVP form &rarr; <strong>Send</strong> &rarr; the <strong>&lt;&gt;</strong> embed
-            tab, copy the <code>src</code> URL, and paste it into
-            <code>src/data/site.json</code> as <code>rsvpFormEmbedUrl</code>.
-            Put the normal share link in <code>rsvpFormUrl</code>.
-          </p>
-          <p class="form-setup__note">
-            This notice disappears automatically once those two values no longer say
-            <code>REPLACE_WITH…</code>.
+            Turn up anyway — you never need to book. The WhatsApp group is
+            where the next session gets announced first.
           </p>
         </div>
       )}
@@ -363,6 +363,13 @@ const faqs = [
 </Base>
 
 <style>
+  .rsvp-cta { text-align: center; padding: clamp(1.5rem, 4vw, 2.5rem) 0; }
+  .rsvp-cta__btn { font-size: var(--step-1); padding: .9rem 2rem; }
+  .rsvp-cta__note {
+    font-size: var(--step--1); color: var(--muted);
+    margin: 1rem auto 0; max-width: 28rem;
+  }
+
   .hero { padding-block: clamp(2.5rem, 7vw, 5rem) clamp(2rem, 5vw, 3.5rem); }
   .hero__grid { display: grid; gap: clamp(1.5rem, 4vw, 3rem); align-items: start; }
   @media (min-width: 56rem) {
