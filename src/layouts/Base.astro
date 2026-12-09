@@ -15,7 +15,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href.replace(/\/$/, ''
 const ogImageAbs = new URL(ogImage, Astro.site).href;
 const year = new Date().getFullYear();
 
-// Members is no longer in this list: it is the header's persistent button,
+// Profile is no longer in this list: it is the header's persistent button,
 // and the drawer carries a richer member block built at open time.
 const nav = [
   { href: '/#next', label: 'This Sunday' },
@@ -78,7 +78,7 @@ const nav = [
           signing up is the thing worth asking for on every page, and hiding
           it behind a menu is how it stops happening.
         -->
-        <a class="btn btn--primary site-head__cta" href="/signin">Members</a>
+        <a class="btn btn--primary site-head__cta" href="/signin">Profile</a>
 
         <button type="button" class="menu-btn" id="menu-btn"
                 aria-expanded="false" aria-controls="menu-panel">
@@ -145,7 +145,7 @@ const nav = [
         <ul class="site-foot__links">
           <li><a href="/">Home</a></li>
           <li><a href="/events">Past Sundays</a></li>
-          <li><a href="/signin">Members</a></li>
+          <li><a href="/signin">Profile</a></li>
           <li><a href="/shelf">Your books</a></li>
           <li><a href={site.instagram} rel="me noopener" target="_blank">Instagram</a></li>
           <li><a href={site.whatsappGroup} rel="noopener" target="_blank">WhatsApp group</a></li>
@@ -203,7 +203,7 @@ const nav = [
     font-weight: 600;
     white-space: nowrap;
     /* Truncate rather than collide. On the narrowest phones the wordmark,
-       the Members button and the menu button are all competing for one row;
+       the Profile button and the menu button are all competing for one row;
        without this the name simply runs underneath the button. */
     overflow: hidden;
     text-overflow: ellipsis;
@@ -224,7 +224,7 @@ const nav = [
   .site-head__cta { padding: .5rem 1rem; font-size: var(--step--1); white-space: nowrap; }
 
   /* On a phone the row is tight, so something has to give. It is the tagline,
-     not the Members button: the whole reason that button sits outside the
+     not the Profile button: the whole reason that button sits outside the
      drawer is that signing up should not need a tap to discover, and a phone
      is exactly where most people arrive. */
   @media (max-width: 26rem) {

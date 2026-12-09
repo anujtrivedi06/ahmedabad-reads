@@ -109,7 +109,7 @@ export function initMenu() {
    * Public pages deliberately do not load supabase-js — it is a large
    * download for a visitor who may never have an account. Deferring it to the
    * first open means the cost falls only on people looking for their account,
-   * and the drawer can then say "Anuj" rather than a generic "Members" link.
+   * and the drawer can then say "Anuj" rather than a generic "Profile" link.
    */
   async function loadMemberState() {
     if (memberLoaded) return;
