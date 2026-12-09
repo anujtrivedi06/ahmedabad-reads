@@ -93,11 +93,115 @@ are real public places but were chosen as plausible examples, not actual booking
 
 ---
 
+## Member accounts (Supabase)
+
+Accounts power profiles, reading lists, reviews and — later — book lending.
+Until the two environment variables below are set, `/signin` and `/me` show a
+setup notice and the rest of the site is unaffected.
+
+### 1. Create the project
+
+1. **supabase.com** → **Start your project**. Sign in with GitHub (same account
+   as the repo is simplest).
+2. Create an organisation. Any name; choose the **Free** plan.
+3. **New project**:
+   - **Name:** `ahmedabad-reads`
+   - **Database password:** click Generate, then **save it in a password
+     manager**. This is not your login password — it is the Postgres password,
+     and you need it for backups. It cannot be recovered, only reset.
+   - **Region:** do not leave this on **Auto**. Click **"Need a specific
+     region?"** and pick **Mumbai (`ap-south-1`)**; fall back to
+     **Asia-Pacific** only if Mumbai is not listed. A generic Asia-Pacific
+     pick can land in Singapore, roughly 1,500 km further from your members.
+     **A project's region cannot be changed later** — only recreated.
+   - **Data access** — three switches:
+     - *Enable Data API* — **leave on.** This is how the site reaches the
+       database; off means nothing works.
+     - *Grant API access to new tables automatically* — **on**
+     - *Enable RLS on new tables automatically* — **on**
+
+     Turn those last two on together. Exposing tables without RLS is the one
+     combination that leaves your database public. `schema.sql` grants and
+     locks down its own tables explicitly, so it works whatever you choose —
+     but these are the right defaults for the tables added later.
+4. Wait ~2 minutes while it provisions.
+
+### 2. Create the tables
+
+**SQL Editor** → **New query** → paste the whole of `supabase/schema.sql` →
+**Run**. It is idempotent, so re-running it is safe.
+
+Check **Table Editor** afterwards: you should see `profiles` and `attendance`.
+
+### 3. Copy the keys
+
+**Project Settings → API**. You need two values:
+
+| Value | Goes in | Notes |
+|---|---|---|
+| Project URL | `PUBLIC_SUPABASE_URL` | |
+| **anon / public** key | `PUBLIC_SUPABASE_ANON_KEY` | Safe in the browser |
+| `service_role` key | **nowhere** | Bypasses all security. Never commit it, never put it in a `PUBLIC_` variable |
+
+Locally: `cp .env.example .env` and fill in the two values.
+
+In production: Pages project → **Settings → Environment variables** → add both
+to **Production *and* Preview**, then redeploy. Env vars are read at build time,
+so an existing deployment will not pick them up until it rebuilds.
+
+### 4. Tell Supabase where to send people back
+
+**Authentication → URL Configuration**:
+
+- **Site URL:** `https://ahmedabadreads.pages.dev`
+- **Redirect URLs** — add both:
+  - `https://ahmedabadreads.pages.dev/auth/callback`
+  - `http://localhost:4321/auth/callback`
+
+Miss these and sign-in links will fail with a redirect error.
+
+### 5. Make yourself an admin
+
+Sign in once at `/signin` so your account exists, then in the SQL Editor:
+
+```sql
+update public.profiles set is_admin = true
+where id = (select id from auth.users where email = 'you@example.com');
+```
+
+By design the app cannot grant admin to anyone — it has to be done here.
+
+### Things that will catch you out
+
+- **The built-in mailer is rate limited** to a few messages per hour on the free
+  plan. Fine for testing, useless for real sign-ups. Fix it by adding custom
+  SMTP (Brevo's free tier is 300/day) under **Project Settings → Auth → SMTP**,
+  or by enabling Google sign-in so most people never need an email at all.
+- **Free projects pause after 7 days with no database activity.** The nightly
+  GitHub Action keeps the site rebuilding but does not touch the database — add
+  a query to it, or just sign in occasionally.
+- **No backups on the free plan.** Take a weekly `pg_dump` into a private repo.
+- **Two active projects** on free. Paused ones do not count.
+- Whoever owns the Supabase account owns the members' data. Use an address the
+  club can keep hold of, not one tied to a single person leaving.
+
+### Optional: Google sign-in
+
+Better than email links in practice — instant, and immune to the mail rate
+limit. It needs a Google Cloud OAuth client, with
+`https://<your-project>.supabase.co/auth/v1/callback` as the authorised redirect
+URI, then paste the client ID and secret into **Authentication → Providers →
+Google**. The button on `/signin` starts working as soon as it is enabled.
+
+---
+
 ## Deploying to Cloudflare Pages (free)
 
 1. Push this folder to its own GitHub repo.
-2. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** →
-   **Connect to Git** → pick the repo.
+2. Cloudflare dashboard → **Workers & Pages** → **Create application**. The
+   "Make something new" screen that appears is the Workers flow. Scroll to the
+   **bottom** and click the small link **"Need to use the legacy Pages workflow?
+   Continue to Pages"**, then **Connect to Git** and pick the repo.
 3. Build settings:
    - Framework preset: **Astro**
    - Build command: `npm run build`
@@ -107,6 +211,29 @@ are real public places but were chosen as plausible examples, not actual booking
 
 Every push to `main` redeploys automatically — including edits made through the
 GitHub web editor.
+
+> **Make sure you get Pages, not Workers.** Cloudflare now steers new projects
+> toward Workers, and the Workers path produces a URL shaped like
+> `<project>.<your-account>.workers.dev` — which puts your account name, derived
+> from your email, into the public URL. Check the build log:
+>
+> - **Pages (what you want):** the URL ends in `.pages.dev`
+> - **Workers (wrong path):** the log says `Uploaded <name>`, mentions
+>   `wrangler.jsonc`, `workers_dev` or bindings like `env.SESSION`
+>
+> Cloudflare has moved Pages behind a legacy link at the bottom of the
+> "Create application" screen — there is no longer a Pages tab. Do not use
+> `wrangler pages project create` either; it now produces a Worker. Keep this
+> repo free of any `wrangler.*` config file, or Cloudflare's build switches to
+> Workers mode.
+>
+> Cloudflare labels this flow "legacy" and directs new projects to Workers.
+> Pages is not end-of-lifed and static sites on it are fine, but if it is ever
+> retired, moving to Workers is a config change, not a rewrite.
+
+**The project name is the URL, and it is globally unique across all Cloudflare
+users.** If `ahmedabadreads` is taken you will silently get something else — in
+which case update `site:` in `astro.config.mjs` to match and push again.
 
 ### Nightly rebuild (do this right after the first deploy)
 

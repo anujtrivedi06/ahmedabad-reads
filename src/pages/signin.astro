@@ -1,0 +1,196 @@
+---
+import Base from '../layouts/Base.astro';
+import { isSupabaseConfigured } from '../lib/supabase.js';
+---
+
+<Base
+  title="Sign in"
+  description="Sign in to your Ahmedabad Reads account to track what you read and see the Sundays you've been to."
+>
+  <section class="section">
+    <div class="wrap wrap--narrow signin">
+      <p class="eyebrow">Members</p>
+      <h1>Sign in</h1>
+      <p class="lede">
+        An account lets you keep a reading list, write reviews for the club, and
+        see the Sundays you've been to. It is free, and you can still come to
+        everything without one.
+      </p>
+
+      {!isSupabaseConfigured ? (
+        <div class="card setup">
+          <p class="pill pill--quiet">Setup needed</p>
+          <h3>Connect Supabase</h3>
+          <p>
+            Create a free project at <strong>supabase.com</strong>, run
+            <code>supabase/schema.sql</code> in its SQL editor, then set
+            <code>PUBLIC_SUPABASE_URL</code> and <code>PUBLIC_SUPABASE_ANON_KEY</code>
+            — in <code>.env</code> locally, and in the Cloudflare Pages project
+            settings for production.
+          </p>
+          <p class="setup__note">
+            This notice disappears on its own once both variables are set.
+          </p>
+        </div>
+      ) : (
+        <div class="card signin__card">
+          <form id="magic-form" class="signin__form">
+            <label class="signin__label" for="email">Email address</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              autocomplete="email"
+              placeholder="you@example.com"
+              class="signin__input"
+            />
+            <button type="submit" class="btn btn--primary signin__submit" id="magic-submit">
+              Email me a sign-in link
+            </button>
+          </form>
+
+          <p class="signin__hint">
+            No password. We email you a link that signs you in.
+          </p>
+
+          <div class="signin__or"><span>or</span></div>
+
+          <button type="button" class="btn btn--ghost signin__google" id="google-btn">
+            Continue with Google
+          </button>
+
+          <p id="signin-msg" class="signin__msg" role="status" aria-live="polite"></p>
+        </div>
+      )}
+
+      <p class="signin__privacy">
+        We store your name and email, nothing else. We never show your email to
+        other members, and never post anything anywhere.
+      </p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { getSupabase } from '../lib/supabase.js';
+
+  const supabase = getSupabase();
+  const form = document.getElementById('magic-form');
+  const msg = document.getElementById('signin-msg');
+  const googleBtn = document.getElementById('google-btn');
+
+  if (supabase && form && msg) {
+    const redirectTo = `${window.location.origin}/auth/callback`;
+
+    const say = (text, kind = '') => {
+      msg.textContent = text;
+      msg.className = `signin__msg ${kind}`;
+    };
+
+    // Already signed in? Don't make them do it again.
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) window.location.replace('/me');
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submit = document.getElementById('magic-submit');
+      const email = new FormData(form).get('email')?.toString().trim();
+      if (!email) return;
+
+      submit.disabled = true;
+      say('Sending…');
+
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: redirectTo },
+      });
+
+      if (error) {
+        // The built-in Supabase mailer is rate limited on the free tier,
+        // which is the most likely failure here.
+        say(`Could not send the link: ${error.message}`, 'is-error');
+        submit.disabled = false;
+        return;
+      }
+
+      say(`Check ${email} for a sign-in link. It expires in an hour.`, 'is-ok');
+      form.reset();
+      submit.disabled = false;
+    });
+
+    googleBtn?.addEventListener('click', async () => {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo },
+      });
+      if (error) {
+        say(
+          'Google sign-in is not enabled on this project yet. Use the email link instead.',
+          'is-error',
+        );
+      }
+    });
+  }
+</script>
+
+<style>
+  .signin { padding-block: clamp(1rem, 4vw, 2rem); }
+  .signin h1 { margin-bottom: .6rem; }
+  .signin__card { margin-top: clamp(1.75rem, 4vw, 2.5rem); }
+  .signin__form { display: grid; gap: .5rem; }
+  .signin__label {
+    font-size: var(--step--1);
+    font-weight: 650;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .signin__input {
+    font: inherit;
+    padding: .75rem .9rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink);
+    width: 100%;
+  }
+  .signin__input:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+  .signin__submit { margin-top: .5rem; width: 100%; }
+  .signin__hint { font-size: var(--step--1); color: var(--muted); margin: .75rem 0 0; }
+
+  .signin__or {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: .9rem;
+    margin: 1.5rem 0;
+    color: var(--muted);
+    font-size: var(--step--1);
+  }
+  .signin__or::before, .signin__or::after {
+    content: ''; height: 1px; background: var(--line);
+  }
+  .signin__google { width: 100%; }
+
+  .signin__msg { margin: 1rem 0 0; font-size: var(--step--1); min-height: 1.3em; }
+  .signin__msg.is-ok { color: var(--accent-ink); font-weight: 600; }
+  .signin__msg.is-error { color: #c0392b; }
+  @media (prefers-color-scheme: dark) { .signin__msg.is-error { color: #ff8a73; } }
+
+  .signin__privacy {
+    margin-top: 1.5rem;
+    font-size: var(--step--1);
+    color: var(--muted);
+  }
+
+  .setup { border-style: dashed; margin-top: 2rem; }
+  .setup h3 { margin: .75rem 0 .6rem; }
+  .setup p { color: var(--ink-2); }
+  .setup code {
+    font-size: .88em; background: var(--paper-2);
+    border: 1px solid var(--line); border-radius: 5px; padding: .1em .35em;
+  }
+  .setup__note { font-size: var(--step--1); color: var(--muted); margin-top: .9rem; }
+</style>

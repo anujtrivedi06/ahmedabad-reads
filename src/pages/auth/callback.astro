@@ -1,0 +1,71 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+
+<Base title="Signing you in" description="Completing sign-in.">
+  <section class="section">
+    <div class="wrap wrap--narrow cb">
+      <h1 id="cb-title">Signing you in…</h1>
+      <p class="lede" id="cb-msg">One moment.</p>
+      <p id="cb-actions" class="cb__actions" hidden>
+        <a class="btn btn--primary" href="/signin">Back to sign in</a>
+      </p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { getSupabase } from '../../lib/supabase.js';
+
+  const title = document.getElementById('cb-title');
+  const msg = document.getElementById('cb-msg');
+  const actions = document.getElementById('cb-actions');
+
+  const fail = (text) => {
+    title.textContent = 'That link did not work';
+    msg.textContent = text;
+    actions.hidden = false;
+  };
+
+  const supabase = getSupabase();
+
+  if (!supabase) {
+    fail('Accounts are not configured on this site yet.');
+  } else {
+    const params = new URLSearchParams(window.location.search);
+
+    // Supabase returns an error in the query string for expired/used links.
+    const urlError = params.get('error_description') || params.get('error');
+
+    (async () => {
+      if (urlError) {
+        fail(decodeURIComponent(urlError));
+        return;
+      }
+
+      // PKCE flow hands back ?code=... which must be exchanged. Older magic
+      // links instead put tokens in the hash, which detectSessionInUrl picks
+      // up on its own — so handle the code case, then check either way.
+      const code = params.get('code');
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (error) {
+          fail(error.message);
+          return;
+        }
+      }
+
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
+        window.location.replace('/me');
+      } else {
+        fail('The link may have expired or already been used. Request a new one.');
+      }
+    })();
+  }
+</script>
+
+<style>
+  .cb { padding-block: clamp(2rem, 8vw, 4rem); }
+  .cb__actions { margin-top: 1.75rem; }
+</style>

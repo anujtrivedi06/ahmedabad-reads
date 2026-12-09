@@ -1,7 +1,11 @@
 node_modules/
 dist/
 .astro/
+# Secrets. The patterns are deliberately broad: Windows editors like Notepad
+# silently save ".env" as ".env.txt", which a bare ".env" rule would not catch.
 .env
-.env.production
+.env.*
+*.env
+!.env.example
 .DS_Store
 Thumbs.db

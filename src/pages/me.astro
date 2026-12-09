@@ -1,0 +1,240 @@
+---
+import Base from '../layouts/Base.astro';
+import { isSupabaseConfigured } from '../lib/supabase.js';
+import { allEvents, formatDate } from '../lib/events.js';
+
+// Event details stay in the static site; Supabase only stores WHICH slug a
+// member attended. This hands the client the lookup table so there is never
+// a second copy of event data to keep in sync.
+const eventLookup = Object.fromEntries(
+  allEvents().map((e) => [e.slug, { date: formatDate(e.date), theme: e.theme, venue: e.venue.name }]),
+);
+---
+
+<Base title="Your profile" description="Your Ahmedabad Reads account.">
+  <section class="section">
+    <div class="wrap wrap--narrow">
+
+      {!isSupabaseConfigured ? (
+        <div class="card setup">
+          <p class="pill pill--quiet">Setup needed</p>
+          <h3>Accounts are not connected yet</h3>
+          <p>Set the Supabase environment variables to enable member accounts.</p>
+        </div>
+      ) : (
+        <div id="me-root">
+          <p id="me-loading" class="lede">Loading your profile…</p>
+
+          <div id="me-content" hidden>
+            <p class="eyebrow">Your account</p>
+            <h1 id="me-name">—</h1>
+            <p class="lede" id="me-since"></p>
+
+            <!-- profile ------------------------------------------------ -->
+            <div class="card me__card">
+              <h2 class="me__h2">Your details</h2>
+              <form id="me-form" class="me__form">
+                <div class="me__field">
+                  <label for="display_name">Name</label>
+                  <input id="display_name" name="display_name" type="text" maxlength="60"
+                         placeholder="How you want to be introduced" />
+                </div>
+                <div class="me__field">
+                  <label for="bio">A line about you</label>
+                  <textarea id="bio" name="bio" rows="3" maxlength="280"
+                            placeholder="What you read, or what you're looking for"></textarea>
+                </div>
+                <div class="me__field">
+                  <label for="instagram">Instagram <span class="me__opt">optional</span></label>
+                  <input id="instagram" name="instagram" type="text" maxlength="40"
+                         placeholder="@yourhandle" />
+                </div>
+                <div class="me__actions">
+                  <button type="submit" class="btn btn--primary" id="me-save">Save</button>
+                  <span id="me-status" class="me__status" role="status" aria-live="polite"></span>
+                </div>
+              </form>
+            </div>
+
+            <!-- attendance --------------------------------------------- -->
+            <div class="me__block">
+              <h2 class="me__h2">Sundays you've been to</h2>
+              <div id="me-attendance">
+                <p class="me__empty">Loading…</p>
+              </div>
+            </div>
+
+            <!-- coming soon -------------------------------------------- -->
+            <div class="card me__soon">
+              <h3>Coming next</h3>
+              <p>
+                Reading lists, reviews for the club, and the book-lending library
+                are being built. Your account is ready for them.
+              </p>
+            </div>
+
+            <p class="me__signout">
+              <button type="button" class="btn btn--ghost" id="me-signout">Sign out</button>
+            </p>
+          </div>
+
+          <div id="me-signedout" hidden>
+            <p class="eyebrow">Members</p>
+            <h1>You're not signed in</h1>
+            <p class="lede">Sign in to keep a reading list and see your attendance.</p>
+            <p class="me__actions"><a class="btn btn--primary" href="/signin">Sign in</a></p>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+</Base>
+
+<script type="application/json" id="event-lookup" set:html={JSON.stringify(eventLookup)} />
+
+<script>
+  import { getSupabase, getProfile } from '../lib/supabase.js';
+
+  const supabase = getSupabase();
+  if (supabase) {
+    const $ = (id) => document.getElementById(id);
+    const events = JSON.parse($('event-lookup')?.textContent || '{}');
+
+    const show = (which) => {
+      $('me-loading').hidden = true;
+      $('me-content').hidden = which !== 'in';
+      $('me-signedout').hidden = which !== 'out';
+    };
+
+    (async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const session = sessionData.session;
+
+      if (!session) { show('out'); return; }
+
+      const user = session.user;
+      const profile = await getProfile(user.id);
+
+      $('me-name').textContent =
+        profile?.display_name?.trim() || user.email?.split('@')[0] || 'Member';
+
+      if (profile?.created_at) {
+        const since = new Date(profile.created_at)
+          .toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+        $('me-since').textContent = `Member since ${since}`;
+      }
+
+      $('display_name').value = profile?.display_name ?? '';
+      $('bio').value = profile?.bio ?? '';
+      $('instagram').value = profile?.instagram ?? '';
+
+      show('in');
+
+      // ---- save profile -------------------------------------------------
+      $('me-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const status = $('me-status');
+        const btn = $('me-save');
+        btn.disabled = true;
+        status.textContent = 'Saving…';
+        status.className = 'me__status';
+
+        const { error } = await supabase
+          .from('profiles')
+          .update({
+            display_name: $('display_name').value.trim(),
+            bio: $('bio').value.trim(),
+            instagram: $('instagram').value.trim() || null,
+          })
+          .eq('id', user.id);
+
+        if (error) {
+          status.textContent = `Could not save: ${error.message}`;
+          status.className = 'me__status is-error';
+        } else {
+          status.textContent = 'Saved.';
+          status.className = 'me__status is-ok';
+          $('me-name').textContent = $('display_name').value.trim() || 'Member';
+        }
+        btn.disabled = false;
+      });
+
+      // ---- attendance ---------------------------------------------------
+      const box = $('me-attendance');
+      const { data: rows, error: attErr } = await supabase
+        .from('attendance')
+        .select('event_slug, attended_on')
+        .order('attended_on', { ascending: false });
+
+      if (attErr) {
+        box.innerHTML = '<p class="me__empty">Could not load attendance.</p>';
+      } else if (!rows || rows.length === 0) {
+        box.innerHTML =
+          '<p class="me__empty">No Sundays recorded yet. Attendance is marked by an organiser after each session.</p>';
+      } else {
+        const items = rows.map((r) => {
+          const ev = events[r.event_slug];
+          const title = ev ? ev.theme : r.event_slug;
+          const when = ev ? ev.date : r.attended_on;
+          const where = ev ? ` · ${ev.venue}` : '';
+          return `<li class="me__att"><strong>${title}</strong><span>${when}${where}</span></li>`;
+        }).join('');
+        box.innerHTML =
+          `<p class="me__count">${rows.length} Sunday${rows.length === 1 ? '' : 's'}</p>` +
+          `<ul class="me__attlist">${items}</ul>`;
+      }
+
+      // ---- sign out -----------------------------------------------------
+      $('me-signout').addEventListener('click', async () => {
+        await supabase.auth.signOut();
+        window.location.replace('/');
+      });
+    })();
+  }
+</script>
+
+<style>
+  .me__card { margin-block: clamp(1.75rem, 4vw, 2.5rem); }
+  .me__h2 { font-size: var(--step-2); margin-bottom: 1.1rem; }
+  .me__form { display: grid; gap: 1.1rem; }
+  .me__field { display: grid; gap: .4rem; }
+  .me__field label {
+    font-size: var(--step--1); font-weight: 650; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .me__opt { text-transform: none; letter-spacing: 0; font-weight: 400; opacity: .8; }
+  .me__field input, .me__field textarea {
+    font: inherit; padding: .7rem .85rem;
+    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--paper); color: var(--ink); width: 100%; resize: vertical;
+  }
+  .me__field input:focus-visible, .me__field textarea:focus-visible {
+    outline: 2.5px solid var(--accent); outline-offset: 2px;
+  }
+  .me__actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: .25rem; }
+  .me__status { font-size: var(--step--1); color: var(--muted); }
+  .me__status.is-ok { color: var(--accent-ink); font-weight: 600; }
+  .me__status.is-error { color: #c0392b; }
+  @media (prefers-color-scheme: dark) { .me__status.is-error { color: #ff8a73; } }
+
+  .me__block { margin-block: clamp(1.75rem, 4vw, 2.5rem); }
+  .me__empty { color: var(--muted); font-size: var(--step--1); }
+  .me__count { font-size: var(--step--1); color: var(--muted); margin-bottom: .75rem; }
+  .me__attlist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .me__att {
+    display: grid; gap: .15rem;
+    padding-block: .85rem; border-bottom: 1px solid var(--line);
+  }
+  .me__att strong { font-family: var(--font-display); font-style: italic; font-weight: 600; }
+  .me__att span { font-size: var(--step--1); color: var(--muted); }
+
+  .me__soon { background: var(--accent-wash); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .me__soon h3 { margin-bottom: .5rem; }
+  .me__soon p { color: var(--ink-2); margin: 0; }
+
+  .me__signout { margin-top: clamp(2rem, 5vw, 3rem); padding-top: 1.5rem; border-top: 1px solid var(--line); }
+
+  .setup { border-style: dashed; }
+  .setup h3 { margin: .75rem 0 .6rem; }
+  .setup p { color: var(--ink-2); }
+</style>

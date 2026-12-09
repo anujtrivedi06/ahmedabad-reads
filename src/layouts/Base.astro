@@ -20,6 +20,10 @@ const nav = [
   { href: '/events', label: 'Past Sundays' },
   { href: '/#how', label: 'How it works' },
   { href: '/#faq', label: 'FAQ' },
+  // A plain link, not a live "signed in as..." indicator: showing that would
+  // mean loading supabase-js on every public page. /signin redirects straight
+  // to /me when a session already exists, so the extra hop is invisible.
+  { href: '/signin', label: 'Members' },
 ];
 ---
 <!doctype html>
@@ -91,6 +95,7 @@ const nav = [
         <ul class="site-foot__links">
           <li><a href="/">Home</a></li>
           <li><a href="/events">Past Sundays</a></li>
+          <li><a href="/signin">Members</a></li>
           <li><a href={site.instagram} rel="me noopener" target="_blank">Instagram</a></li>
           <li><a href={site.whatsappGroup} rel="noopener" target="_blank">WhatsApp group</a></li>
           <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
