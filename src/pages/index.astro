@@ -79,10 +79,10 @@ const faqs = [
   <!-- ================= HERO / NEXT SESSION ================= -->
   <section class="hero" id="next">
     <div class="wrap">
-      {next ? (
-        <div class="hero__grid">
+      {next && (
+        <div class="hero__grid" data-hero-grid>
           <div class="hero__main">
-            <p class="pill">{relativeDay(next.date)}</p>
+            <p class="pill" data-event-date={next.date}>{relativeDay(next.date)}</p>
             <h1 class="hero__date">{formatDate(next.date)}</h1>
             <p class="hero__theme">{next.theme}</p>
             <p class="lede hero__summary">{next.summary}</p>
@@ -123,24 +123,34 @@ const faqs = [
             </p>
           </aside>
         </div>
-      ) : (
-        <div class="hero__empty">
-          <p class="pill pill--quiet">No session scheduled</p>
-          <h1 class="hero__date">Next Sunday is being planned</h1>
-          <p class="lede">
-            We meet most Sundays. The next date and venue will appear here as soon as
-            it is fixed — the WhatsApp group gets it first.
-          </p>
-          <div class="hero__cta">
-            <a class="btn btn--primary" href={site.whatsappGroup} target="_blank" rel="noopener">
-              Join the WhatsApp group
-            </a>
-            <a class="btn btn--ghost" href="/events">See past Sundays</a>
-          </div>
-        </div>
       )}
+
+      <!--
+        Rendered even when a session is queued, but hidden. If that session's
+        date has passed and no rebuild has happened, countdown.js swaps to it
+        rather than leaving the page advertising a Sunday that is already over.
+      -->
+      <div class="hero__empty" data-hero-empty hidden={Boolean(next)}>
+        <p class="pill pill--quiet">No session scheduled</p>
+        <h1 class="hero__date">Next Sunday is being planned</h1>
+        <p class="lede">
+          We meet most Sundays. The next date and venue will appear here as soon as
+          it is fixed — the WhatsApp group gets it first.
+        </p>
+        <div class="hero__cta">
+          <a class="btn btn--primary" href={site.whatsappGroup} target="_blank" rel="noopener">
+            Join the WhatsApp group
+          </a>
+        <a class="btn btn--ghost" href="/events">See past Sundays</a>
+        </div>
+      </div>
     </div>
   </section>
+
+  <script>
+    import { initCountdown } from '../lib/countdown.js';
+    initCountdown();
+  </script>
 
   <!-- ================= STATS ================= -->
   {stats.sessions > 0 && (

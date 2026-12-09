@@ -271,7 +271,22 @@ GitHub web editor.
 users.** If `ahmedabadreads` is taken you will silently get something else — in
 which case update `site:` in `astro.config.mjs` to match and push again.
 
-### Nightly rebuild (do this right after the first deploy)
+### How "In 4 days" stays correct
+
+The countdown is computed **in the browser**, by `src/lib/countdown.js`, from
+the date in `data-event-date`. A static build would otherwise say whatever was
+true when it was last deployed — wrong by a day for every day since, and still
+advertising a session after it has happened.
+
+It compares dates in **Asia/Kolkata**, not the visitor's timezone, so someone
+opening the site from abroad on Saturday evening is correctly told the session
+is today.
+
+If the queued session's date has passed and nothing newer is in
+`events.json`, the homepage swaps itself to the "No session scheduled" state
+rather than advertising a Sunday that is over.
+
+### Nightly rebuild (optional)
 
 Upcoming vs past is decided when the site is **built**, not when someone visits.
 Skip a week's edit and the homepage will still show a finished session as

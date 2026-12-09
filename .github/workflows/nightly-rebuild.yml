@@ -1,8 +1,19 @@
-# Rebuilds the site once a night so "This Sunday" stays correct.
+# Rebuilds the site once a night so the static HTML does not drift too far
+# from reality.
 #
-# Why this exists: upcoming vs past is decided when the site is BUILT, not when
-# someone visits. Without a nightly rebuild, a week with no edit leaves a past
-# session sitting on the homepage labelled "In 7 days".
+# This is HOUSEKEEPING, not the thing that keeps the page correct. The
+# countdown and the "has this session passed" check are computed in the
+# browser by src/lib/countdown.js, so a visitor always sees the truth even if
+# this workflow has not run for a month. What a rebuild still buys us:
+#
+#   - the JSON-LD and OG tags crawlers read, which never run JavaScript
+#   - the archive moving a finished session into "Past Sundays"
+#   - correct text for anyone browsing with JavaScript off
+#
+# Deliberately not load-bearing, because GitHub DISABLES scheduled workflows
+# after 60 days with no repository activity. If the club goes quiet over a
+# summer this stops running and nobody is told — which is exactly why the
+# countdown does not depend on it.
 #
 # Setup (after the Cloudflare Pages project exists):
 #   1. Cloudflare dashboard -> your Pages project -> Settings -> Builds & deployments

@@ -44,7 +44,7 @@ const schema = {
     <div class="wrap wrap--narrow">
       <p class="back"><a href="/events">&larr; All Sundays</a></p>
 
-      <p class={past ? 'pill pill--quiet' : 'pill'}>
+      <p class={past ? 'pill pill--quiet' : 'pill'} data-event-date={past ? undefined : event.date}>
         {past ? 'Past session' : relativeDay(event.date)}
       </p>
 
@@ -122,6 +122,11 @@ const schema = {
     </div>
   </article>
 </Base>
+
+<script>
+  import { initCountdown } from '../../lib/countdown.js';
+  initCountdown();
+</script>
 
 <style>
   .back { font-size: var(--step--1); margin-bottom: 1.5rem; }
