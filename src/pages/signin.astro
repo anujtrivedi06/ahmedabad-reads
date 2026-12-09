@@ -12,9 +12,8 @@ import { isSupabaseConfigured } from '../lib/supabase.js';
       <p class="eyebrow">Members</p>
       <h1>Sign in</h1>
       <p class="lede">
-        An account lets you keep a reading list, write reviews for the club, and
-        see the Sundays you've been to. It is free, and you can still come to
-        everything without one.
+        An account lets you keep a reading list and see the Sundays you've
+        been to. It is free, and you can still come to everything without one.
       </p>
 
       {!isSupabaseConfigured ? (
@@ -34,6 +33,19 @@ import { isSupabaseConfigured } from '../lib/supabase.js';
         </div>
       ) : (
         <div class="card signin__card">
+          <button type="button" class="btn btn--primary signin__google" id="google-btn">
+            Continue with Google
+          </button>
+
+          <p class="signin__hint">One tap. Nothing to remember, nothing to check.</p>
+
+          <div class="signin__or"><span>or use your email</span></div>
+
+          <!--
+            Email is kept as a real alternative, not a token one. Not everyone
+            has a Google account, some people decline to use one to sign in to
+            anything, and if Google OAuth ever breaks it is the way back in.
+          -->
           <form id="magic-form" class="signin__form">
             <label class="signin__label" for="email">Email address</label>
             <input
@@ -45,20 +57,14 @@ import { isSupabaseConfigured } from '../lib/supabase.js';
               placeholder="you@example.com"
               class="signin__input"
             />
-            <button type="submit" class="btn btn--primary signin__submit" id="magic-submit">
+            <button type="submit" class="btn btn--ghost signin__submit" id="magic-submit">
               Email me a sign-in link
             </button>
           </form>
 
-          <p class="signin__hint">
-            No password. We email you a link that signs you in.
+          <p class="signin__hint signin__hint--last">
+            We email you a link that signs you in. No password either way.
           </p>
-
-          <div class="signin__or"><span>or</span></div>
-
-          <button type="button" class="btn btn--ghost signin__google" id="google-btn">
-            Continue with Google
-          </button>
 
           <p id="signin-msg" class="signin__msg" role="status" aria-live="polite"></p>
         </div>
