@@ -68,3 +68,32 @@ export function initCountdown() {
   const text = pillText(iso);
   if (text) pill.textContent = text;
 }
+
+/**
+ * The archive's "Coming up" block, same problem: it is decided at build time,
+ * so a finished session keeps sitting there as though it were still ahead.
+ *
+ * Finished sessions are dropped rather than moved into the timeline below.
+ * The timeline entry wants attendance and the books discussed, and neither
+ * exists until the session is written up — so a moved card would show up as a
+ * hollow row. Leaving it out is honest; it joins the archive with its write-up.
+ */
+export function initArchive() {
+  const block = document.querySelector('[data-upcoming]');
+  if (!block) return;
+
+  const cards = [...block.querySelectorAll('[data-event-date]')];
+  if (cards.length === 0) return;
+
+  let removed = 0;
+  for (const card of cards) {
+    if (daysUntil(card.dataset.eventDate) < 0) {
+      card.remove();
+      removed += 1;
+    }
+  }
+
+  if (removed > 0 && block.querySelectorAll('[data-event-date]').length === 0) {
+    block.hidden = true;
+  }
+}

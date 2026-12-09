@@ -284,7 +284,18 @@ is today.
 
 If the queued session's date has passed and nothing newer is in
 `events.json`, the homepage swaps itself to the "No session scheduled" state
-rather than advertising a Sunday that is over.
+rather than advertising a Sunday that is over. On `/events`, a finished
+session is dropped from "Coming up" for the same reason.
+
+It is dropped rather than moved down into the archive timeline, because a
+timeline entry wants `attendance` and `booksDiscussed` and neither exists
+until you write the session up. It joins the archive when you add that.
+
+**What this does not fix:** the JSON-LD and link-preview tags. Crawlers do
+not run JavaScript, so WhatsApp and Google read whatever the last build put
+in the HTML. In practice this only bites if you stop queueing events for
+weeks — and if nothing is queued, there is no upcoming session to advertise
+anyway. A rebuild (a push, or the optional nightly workflow) is the only fix.
 
 ### Nightly rebuild (optional)
 

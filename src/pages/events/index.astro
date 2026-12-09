@@ -23,10 +23,10 @@ const stats = clubStats();
       </div>
 
       {upcoming.length > 0 && (
-        <div class="upcoming">
+        <div class="upcoming" data-upcoming>
           <p class="eyebrow">Coming up</p>
           {upcoming.map((e) => (
-            <a class="card upcoming__card" href={`/events/${e.slug}`}>
+            <a class="card upcoming__card" href={`/events/${e.slug}`} data-event-date={e.date}>
               <div>
                 <p class="upcoming__date">{formatDate(e.date)}</p>
                 <h2 class="upcoming__theme">{e.theme}</h2>
@@ -74,6 +74,11 @@ const stats = clubStats();
     </div>
   </section>
 </Base>
+
+<script>
+  import { initArchive } from '../../lib/countdown.js';
+  initArchive();
+</script>
 
 <style>
   .upcoming { margin-bottom: clamp(2.5rem, 6vw, 4rem); }
