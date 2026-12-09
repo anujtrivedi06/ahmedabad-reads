@@ -15,15 +15,13 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href.replace(/\/$/, ''
 const ogImageAbs = new URL(ogImage, Astro.site).href;
 const year = new Date().getFullYear();
 
+// Members is no longer in this list: it is the header's persistent button,
+// and the drawer carries a richer member block built at open time.
 const nav = [
   { href: '/#next', label: 'This Sunday' },
   { href: '/events', label: 'Past Sundays' },
   { href: '/#how', label: 'How it works' },
   { href: '/#faq', label: 'FAQ' },
-  // A plain link, not a live "signed in as..." indicator: showing that would
-  // mean loading supabase-js on every public page. /signin redirects straight
-  // to /me when a session already exists, so the extra hop is invisible.
-  { href: '/signin', label: 'Members' },
 ];
 ---
 <!doctype html>
@@ -66,21 +64,72 @@ const nav = [
   <header class="site-head">
     <div class="wrap site-head__inner">
       <a class="brand" href="/">
-        <span class="brand__mark" aria-hidden="true">AR</span>
+        <img class="brand__mark" src="/images/logo-mark.png" alt=""
+             width="320" height="211" />
         <span class="brand__text">
           <strong>Ahmedabad Reads</strong>
-          <small>Every Sunday</small>
+          <small>Reading community &middot; Every Sunday</small>
         </span>
       </a>
+
+      <div class="site-head__actions">
+        <!--
+          One persistent action. Everything else lives in the drawer, but
+          signing up is the thing worth asking for on every page, and hiding
+          it behind a menu is how it stops happening.
+        -->
+        <a class="btn btn--primary site-head__cta" href="/signin">Members</a>
+
+        <button type="button" class="menu-btn" id="menu-btn"
+                aria-expanded="false" aria-controls="menu-panel">
+          <span class="menu-btn__bars" aria-hidden="true"></span>
+          <span class="menu-btn__label">Menu</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!--
+    The drawer. Hidden from everything, including assistive tech, until it is
+    opened: `hidden` rather than a class, so there is no state where it is
+    invisible but still reachable by keyboard.
+  -->
+  <div class="menu" id="menu" hidden>
+    <div class="menu__scrim" data-menu-close></div>
+
+    <div class="menu__panel" id="menu-panel" role="dialog" aria-modal="true"
+         aria-label="Site menu">
+      <div class="menu__head">
+        <img class="menu__logo" src="/images/logo-badge.png" alt="" width="512" height="512" />
+        <button type="button" class="menu__close" data-menu-close>
+          <span aria-hidden="true">&times;</span>
+          <span class="visually-hidden">Close menu</span>
+        </button>
+      </div>
+
       <nav aria-label="Primary">
-        <ul class="site-nav">
+        <ul class="menu__list">
           {nav.map((item) => (
             <li><a href={item.href}>{item.label}</a></li>
           ))}
         </ul>
       </nav>
+
+      <!--
+        Filled in when the drawer is first opened, not on page load. This is
+        the whole reason a drawer earns its keep here: auth state costs a
+        supabase-js download, and nobody needs it until they open the menu.
+      -->
+      <div class="menu__member" id="menu-member">
+        <a class="btn btn--primary menu__signin" href="/signin">Sign in</a>
+      </div>
+
+      <div class="menu__foot">
+        <a href={site.instagram} rel="me noopener" target="_blank">Instagram</a>
+        <a href={site.whatsappGroup} rel="noopener" target="_blank">WhatsApp group</a>
+      </div>
     </div>
-  </header>
+  </div>
 
   <main id="main" class={wide ? '' : ''}>
     <slot />
@@ -114,11 +163,12 @@ const nav = [
 </html>
 
 <style>
+  /* ---------- header ---------- */
   .site-head {
     position: sticky;
     top: 0;
     z-index: 50;
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    background: color-mix(in srgb, var(--paper) 90%, transparent);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--line);
   }
@@ -128,58 +178,109 @@ const nav = [
     justify-content: space-between;
     gap: .75rem;
     flex-wrap: nowrap;
-    padding-block: .6rem;
+    padding-block: .7rem;
   }
+  @media (min-width: 46rem) { .site-head__inner { padding-block: 1rem; } }
+
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: .65rem;
+    gap: .6rem;
     text-decoration: none;
     color: var(--ink);
+    flex: 0 1 auto;
+    min-width: 0;
   }
-  .brand__mark {
-    display: grid;
-    place-items: center;
-    width: 2.25rem; height: 2.25rem;
-    border-radius: 8px;
-    background: var(--accent);
-    color: #fff;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: .95rem;
-    letter-spacing: .02em;
-  }
-  .brand__text { display: grid; line-height: 1.15; }
-  .brand__text strong { font-family: var(--font-display); font-size: 1.07rem; font-weight: 600; white-space: nowrap; }
-  .brand__text small { color: var(--muted); font-size: .75rem; letter-spacing: .04em; white-space: nowrap; }
-  .brand { flex: 0 0 auto; }
+  /* Decorative: the club's name sits beside it as real text, so a screen
+     reader should not announce the logo as well. */
+  .brand__mark { width: auto; height: 2.1rem; flex: 0 0 auto; }
+  @media (min-width: 46rem) { .brand__mark { height: 2.75rem; } }
 
-  /* One non-wrapping row that scrolls sideways on small screens — a wrapping
-     nav turned the sticky header into a quarter of a phone viewport. */
-  .site-nav {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: .25rem .2rem;
-    list-style: none;
-    margin: 0; padding: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    max-width: 100%;
-  }
-  .site-nav::-webkit-scrollbar { display: none; }
-  .site-nav a {
-    display: block;
-    padding: .4rem .6rem;
-    border-radius: 999px;
-    color: var(--ink-2);
-    text-decoration: none;
-    font-size: var(--step--1);
-    font-weight: 550;
+  .brand__text { display: grid; line-height: 1.12; min-width: 0; }
+  .brand__text strong {
+    font-family: var(--font-display);
+    font-size: 1.12rem;
+    font-weight: 600;
     white-space: nowrap;
+    /* Truncate rather than collide. On the narrowest phones the wordmark,
+       the Members button and the menu button are all competing for one row;
+       without this the name simply runs underneath the button. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
   }
-  @media (min-width: 40rem) { .site-nav { gap: .25rem .4rem; } .site-nav a { padding: .4rem .7rem; } }
-  .site-nav a:hover { background: var(--paper-2); color: var(--ink); }
+  @media (min-width: 46rem) { .brand__text strong { font-size: 1.35rem; } }
+  .brand__text small {
+    color: var(--muted);
+    font-size: .7rem;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .site-head__actions { display: flex; align-items: center; gap: .5rem; flex: 0 0 auto; }
+  .site-head__cta { padding: .5rem 1rem; font-size: var(--step--1); white-space: nowrap; }
+
+  /* On a phone the row is tight, so something has to give. It is the tagline,
+     not the Members button: the whole reason that button sits outside the
+     drawer is that signing up should not need a tap to discover, and a phone
+     is exactly where most people arrive. */
+  @media (max-width: 26rem) {
+    .brand__text small { display: none; }
+    .brand__text strong { font-size: 1rem; }
+    .brand { gap: .45rem; }
+    .site-head__cta { padding: .5rem .75rem; }
+    .site-head__inner { gap: .4rem; }
+  }
+
+  /* ---------- menu button ---------- */
+  .menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    min-height: 44px;           /* a thumb is not a mouse pointer */
+    padding: .5rem .7rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--step--1);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .menu-btn:hover { border-color: var(--accent); }
+  .menu-btn:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+  .menu-btn__bars {
+    position: relative; width: 16px; height: 2px;
+    background: currentColor; border-radius: 2px;
+  }
+  .menu-btn__bars::before,
+  .menu-btn__bars::after {
+    content: ''; position: absolute; left: 0;
+    width: 16px; height: 2px; background: currentColor; border-radius: 2px;
+  }
+  .menu-btn__bars::before { top: -5px; }
+  .menu-btn__bars::after  { top: 5px; }
+  /* Narrow screens hide the word but must NOT hide it from assistive tech:
+     display:none here leaves a button with no accessible name at all, which
+     a screen reader announces as just "button". Take it out of the layout,
+     keep it in the accessibility tree. */
+  @media (max-width: 26rem) {
+    .menu-btn__label {
+      position: absolute;
+      width: 1px; height: 1px;
+      margin: -1px; padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .menu-btn { padding: .5rem .6rem; }
+  }
+
+
 
   .site-foot {
     border-top: 1px solid var(--line);
@@ -216,3 +317,109 @@ const nav = [
     font-size: .78rem;
   }
 </style>
+
+<!--
+  The drawer's styles are global, not scoped.
+
+  Astro scopes a component's CSS by stamping a data attribute onto the
+  elements it renders, and it drops selectors it cannot tie to one of them.
+  `.menu.is-open` is exactly that case: `is-open` is added by JavaScript when
+  the drawer opens, so it appears nowhere in the template. Astro compiled
+  `.menu.is-open .menu__scrim { opacity: 1 }` down to `.menu__scrim { opacity:
+  1 }` — the open and closed states collapsed into two contradictory rules,
+  and the drawer opened without ever becoming visible.
+
+  Everything here is nested under #menu or #menu-btn, so "global" means
+  "escapes Astro's scoping", not "leaks into the rest of the site".
+-->
+<style is:global>
+  #menu { position: fixed; inset: 0; z-index: 100; }
+
+  #menu .menu__scrim {
+    position: absolute; inset: 0;
+    background: color-mix(in srgb, var(--ink) 45%, transparent);
+    opacity: 0;
+    transition: opacity .25s ease;
+  }
+  #menu.is-open .menu__scrim { opacity: 1; }
+
+  #menu .menu__panel {
+    position: absolute;
+    top: 0; right: 0; bottom: 0;
+    width: min(100%, 23rem);
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 1.1rem var(--gutter) 2rem;
+    background: var(--paper);
+    border-left: 1px solid var(--line);
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform .28s cubic-bezier(.2, .8, .2, 1);
+  }
+  #menu.is-open .menu__panel { transform: translateX(0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    #menu .menu__scrim, #menu .menu__panel { transition: none; }
+  }
+
+  /* 23rem of a 375px screen leaves a 7px strip of scrim: too narrow to tap,
+     and it reads as a rendering fault rather than a design. */
+  @media (max-width: 26rem) {
+    #menu .menu__panel { width: 100%; border-left: 0; }
+  }
+
+  #menu .menu__head {
+    display: flex; align-items: flex-start;
+    justify-content: space-between; gap: 1rem;
+  }
+  #menu .menu__logo { width: 5.5rem; height: auto; }
+  #menu .menu__close {
+    min-width: 44px; min-height: 44px;
+    border: 0; border-radius: 999px;
+    background: none; color: var(--muted);
+    font-size: 1.6rem; line-height: 1; cursor: pointer;
+  }
+  #menu .menu__close:hover { background: var(--paper-2); color: var(--ink); }
+  #menu .menu__close:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+
+  #menu .menu__list { list-style: none; margin: 0; padding: 0; display: grid; }
+  #menu .menu__list a {
+    display: block;
+    padding: .8rem 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-size: var(--step-1);
+  }
+  #menu .menu__list a:hover { color: var(--accent-ink); }
+  #menu .menu__list--member a { font-size: var(--step-0); font-family: var(--font-body); }
+
+  /* Built by JavaScript when the drawer first opens, so these need to be
+     global for the same reason as the state classes above. */
+  #menu .menu__member { display: grid; gap: .6rem; }
+  #menu .menu__signin { justify-self: start; }
+  #menu .menu__who { margin: 0; font-size: var(--step--1); color: var(--muted); }
+  #menu .menu__who strong { color: var(--ink); }
+  #menu .menu__signout {
+    justify-self: start;
+    border: 0; background: none; padding: .4rem 0;
+    color: var(--muted); font: inherit; font-size: var(--step--1);
+    text-decoration: underline; cursor: pointer;
+  }
+  #menu .menu__signout:hover { color: var(--accent-ink); }
+
+  #menu .menu__foot {
+    margin-top: auto;
+    display: flex; flex-wrap: wrap; gap: .4rem 1rem;
+    font-size: var(--step--1);
+  }
+  #menu .menu__foot a { color: var(--muted); }
+</style>
+
+
+<script>
+  import { initMenu } from '../lib/menu.js';
+  initMenu();
+</script>
