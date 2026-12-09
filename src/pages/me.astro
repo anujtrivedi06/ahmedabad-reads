@@ -66,11 +66,12 @@ const eventLookup = Object.fromEntries(
 
             <!-- coming soon -------------------------------------------- -->
             <div class="card me__soon">
-              <h3>Coming next</h3>
+              <h3>Your reading list</h3>
               <p>
-                Reading lists, reviews for the club, and the book-lending library
-                are being built. Your account is ready for them.
+                Keep track of what you want to read, what you're on, and what
+                you've finished.
               </p>
+              <p class="mt"><a class="btn btn--primary" href="/shelf">Open your books &rarr;</a></p>
             </div>
 
             <p class="me__signout">
@@ -231,6 +232,7 @@ const eventLookup = Object.fromEntries(
   .me__soon { background: var(--accent-wash); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
   .me__soon h3 { margin-bottom: .5rem; }
   .me__soon p { color: var(--ink-2); margin: 0; }
+  .me__soon .mt { margin-top: 1.1rem; }
 
   .me__signout { margin-top: clamp(2rem, 5vw, 3rem); padding-top: 1.5rem; border-top: 1px solid var(--line); }
 

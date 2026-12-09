@@ -1,0 +1,348 @@
+---
+import Base from '../layouts/Base.astro';
+import { isSupabaseConfigured } from '../lib/supabase.js';
+---
+
+<Base
+  title="Your books"
+  description="Keep track of what you want to read, what you're reading, and what you've finished."
+>
+  <section class="section">
+    <div class="wrap">
+      {!isSupabaseConfigured ? (
+        <div class="card setup wrap--narrow">
+          <p class="pill pill--quiet">Setup needed</p>
+          <h3>Accounts are not connected yet</h3>
+        </div>
+      ) : (
+        <div id="shelf-root">
+          <p id="shelf-loading" class="lede">Loading your books…</p>
+
+          <div id="shelf-signedout" hidden>
+            <p class="eyebrow">Members</p>
+            <h1>You're not signed in</h1>
+            <p class="lede">Sign in to keep track of what you're reading.</p>
+            <p class="mt"><a class="btn btn--primary" href="/signin">Sign in</a></p>
+          </div>
+
+          <div id="shelf-main" hidden>
+            <div class="section__head">
+              <p class="eyebrow">Your books</p>
+              <h1>Reading list</h1>
+              <p class="lede" id="shelf-summary"></p>
+            </div>
+
+            <!-- ---------- add a book ---------- -->
+            <div class="card add">
+              <h2 class="add__h">Add a book</h2>
+              <label class="add__label" for="q">Search by title or author</label>
+              <input id="q" type="search" autocomplete="off" placeholder="e.g. Piranesi, or Jerry Pinto"
+                     class="add__input" />
+              <p class="add__hint" id="add-hint">Type at least three letters.</p>
+              <div id="results" class="results"></div>
+            </div>
+
+            <!-- ---------- shelves ---------- -->
+            <div id="shelves" class="shelves"></div>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { getSupabase } from '../lib/supabase.js';
+  import { searchBooks, SHELVES } from '../lib/openlibrary.js';
+
+  const supabase = getSupabase();
+  if (supabase) {
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    let userId = null;
+    let items = [];
+
+    // ---------- load ----------
+    async function loadShelf() {
+      const { data, error } = await supabase
+        .from('shelf_items')
+        .select('status, rating, created_at, books ( id, title, author, cover_url, first_published )')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        $('shelves').innerHTML = `<p class="muted">Could not load your books: ${esc(error.message)}</p>`;
+        return;
+      }
+      items = (data || []).filter((r) => r.books);
+      render();
+    }
+
+    // ---------- render ----------
+    function render() {
+      const total = items.length;
+      $('shelf-summary').textContent = total === 0
+        ? 'Nothing here yet. Search above to add the first one.'
+        : `${total} book${total === 1 ? '' : 's'} across your shelves.`;
+
+      $('shelves').innerHTML = SHELVES.map((shelf) => {
+        const rows = items.filter((i) => i.status === shelf.key);
+        if (rows.length === 0) return '';
+        return `
+          <section class="shelf">
+            <h2 class="shelf__h">${esc(shelf.label)} <span>${rows.length}</span></h2>
+            <ul class="booklist">
+              ${rows.map((r) => card(r)).join('')}
+            </ul>
+          </section>`;
+      }).join('') || '';
+    }
+
+    function card(row) {
+      const b = row.books;
+      const cover = b.cover_url
+        ? `<img class="bk__cover" src="${esc(b.cover_url)}" alt="" loading="lazy" width="60" height="90" />`
+        : `<div class="bk__cover bk__cover--none" aria-hidden="true">${esc(b.title.slice(0, 1))}</div>`;
+      const opts = SHELVES.map((s) =>
+        `<option value="${s.key}"${s.key === row.status ? ' selected' : ''}>${esc(s.label)}</option>`).join('');
+      return `
+        <li class="bk" data-book="${esc(b.id)}">
+          ${cover}
+          <div class="bk__body">
+            <p class="bk__title">${esc(b.title)}</p>
+            <p class="bk__author">${esc(b.author || 'Unknown author')}${b.first_published ? ` · ${b.first_published}` : ''}</p>
+            <div class="bk__controls">
+              <select class="bk__status" aria-label="Shelf for ${esc(b.title)}">${opts}</select>
+              <button type="button" class="bk__remove" aria-label="Remove ${esc(b.title)}">Remove</button>
+            </div>
+          </div>
+        </li>`;
+    }
+
+    // ---------- shelf actions (delegated) ----------
+    $('shelves').addEventListener('change', async (e) => {
+      const sel = e.target.closest('.bk__status');
+      if (!sel) return;
+      const id = e.target.closest('.bk').dataset.book;
+      const status = sel.value;
+      const { error } = await supabase
+        .from('shelf_items').update({ status }).eq('user_id', userId).eq('book_id', id);
+      if (error) { alert(`Could not move that book: ${error.message}`); return; }
+      const it = items.find((i) => i.books.id === id);
+      if (it) it.status = status;
+      render();
+    });
+
+    $('shelves').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.bk__remove');
+      if (!btn) return;
+      const li = e.target.closest('.bk');
+      const id = li.dataset.book;
+      const { error } = await supabase
+        .from('shelf_items').delete().eq('user_id', userId).eq('book_id', id);
+      if (error) { alert(`Could not remove that book: ${error.message}`); return; }
+      items = items.filter((i) => i.books.id !== id);
+      render();
+    });
+
+    // ---------- search ----------
+    let timer = null;
+    let controller = null;
+
+    $('q').addEventListener('input', (e) => {
+      const q = e.target.value;
+      clearTimeout(timer);
+      controller?.abort();
+      if (q.trim().length < 3) {
+        $('results').innerHTML = '';
+        $('add-hint').textContent = 'Type at least three letters.';
+        return;
+      }
+      $('add-hint').textContent = 'Searching…';
+      // Debounced so a search doesn't fire on every keystroke.
+      timer = setTimeout(() => runSearch(q), 350);
+    });
+
+    async function runSearch(q) {
+      controller = new AbortController();
+      try {
+        const found = await searchBooks(q, { limit: 6, signal: controller.signal });
+        if (found.length === 0) {
+          $('add-hint').textContent = 'Nothing found. Try a different spelling.';
+          $('results').innerHTML = '';
+          return;
+        }
+        $('add-hint').textContent = 'Pick one to add it to “Want to read”.';
+        $('results').innerHTML = found.map((b) => {
+          const on = items.some((i) => i.books.id === b.id);
+          const cover = b.cover_url
+            ? `<img src="${esc(b.cover_url)}" alt="" loading="lazy" width="40" height="60" />`
+            : `<div class="res__nocover" aria-hidden="true"></div>`;
+          return `
+            <button type="button" class="res" data-book='${esc(JSON.stringify(b))}' ${on ? 'disabled' : ''}>
+              ${cover}
+              <span class="res__text">
+                <strong>${esc(b.title)}</strong>
+                <small>${esc(b.author || 'Unknown author')}${b.first_published ? ` · ${b.first_published}` : ''}</small>
+              </span>
+              <span class="res__cta">${on ? 'On your shelf' : 'Add'}</span>
+            </button>`;
+        }).join('');
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        $('add-hint').textContent = 'Could not reach Open Library. Try again in a moment.';
+      }
+    }
+
+    $('results').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.res');
+      if (!btn || btn.disabled) return;
+      const book = JSON.parse(btn.dataset.book);
+      btn.disabled = true;
+      btn.querySelector('.res__cta').textContent = 'Adding…';
+
+      // The catalogue is shared, so the book row may already exist from
+      // another member — upsert rather than insert.
+      const { error: bookErr } = await supabase.from('books').upsert({
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        cover_url: book.cover_url,
+        first_published: book.first_published,
+      }, { onConflict: 'id', ignoreDuplicates: true });
+
+      if (bookErr) {
+        btn.querySelector('.res__cta').textContent = 'Failed';
+        console.error(bookErr);
+        return;
+      }
+
+      const { error: shelfErr } = await supabase.from('shelf_items')
+        .upsert({ user_id: userId, book_id: book.id, status: 'want' }, { onConflict: 'user_id,book_id' });
+
+      if (shelfErr) {
+        btn.querySelector('.res__cta').textContent = 'Failed';
+        console.error(shelfErr);
+        return;
+      }
+
+      btn.querySelector('.res__cta').textContent = 'On your shelf';
+      await loadShelf();
+    });
+
+    // ---------- boot ----------
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      $('shelf-loading').hidden = true;
+      if (!data.session) { $('shelf-signedout').hidden = false; return; }
+      userId = data.session.user.id;
+      $('shelf-main').hidden = false;
+      await loadShelf();
+    })();
+  }
+</script>
+
+<style>
+  /* Rules for markup that is in the template above. Astro scopes these by
+     stamping an attribute onto each element it renders. */
+  .mt { margin-top: 1.5rem; }
+  .muted { color: var(--muted); }
+  .setup { border-style: dashed; }
+
+  .add { margin-bottom: clamp(2rem, 5vw, 3rem); }
+  .add__h { font-size: var(--step-2); margin-bottom: 1rem; }
+  .add__label {
+    display: block; font-size: var(--step--1); font-weight: 650;
+    letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+    margin-bottom: .4rem;
+  }
+  .add__input {
+    font: inherit; width: 100%; padding: .75rem .9rem;
+    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--paper); color: var(--ink);
+  }
+  .add__input:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+  .add__hint { font-size: var(--step--1); color: var(--muted); margin: .6rem 0 0; }
+
+  .results { display: grid; gap: .4rem; margin-top: 1rem; }
+  .shelves { display: grid; gap: clamp(2rem, 4vw, 3rem); }
+</style>
+
+<!--
+  Everything below styles markup built at runtime by the script above.
+  Astro's scoping works by stamping an attribute onto elements it renders
+  itself, and nodes created with innerHTML never get that stamp — so these
+  rules have to be global or they simply do not match. They are all nested
+  under #results / #shelves so "global" does not mean "leaks into other pages".
+-->
+<style is:global>
+  #results .res {
+    display: flex; align-items: center; gap: .85rem; width: 100%;
+    padding: .6rem .7rem; border: 1px solid var(--line);
+    border-radius: var(--radius-sm); background: var(--paper);
+    font: inherit; color: inherit; text-align: left; cursor: pointer;
+  }
+  #results .res:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-wash); }
+  #results .res:disabled { opacity: .55; cursor: default; }
+  #results .res img,
+  #results .res__nocover {
+    width: 40px; height: 60px; object-fit: cover; border-radius: 3px;
+    background: var(--paper-2); flex: 0 0 auto;
+  }
+  #results .res__text { display: grid; gap: .1rem; flex: 1 1 auto; min-width: 0; }
+  #results .res__text strong { font-weight: 600; }
+  #results .res__text small { color: var(--muted); font-size: var(--step--1); }
+  #results .res__cta {
+    font-size: var(--step--1); font-weight: 650; color: var(--accent-ink);
+    flex: 0 0 auto; white-space: nowrap;
+  }
+
+  #shelves .shelf__h {
+    font-family: var(--font-display); font-size: var(--step-2);
+    margin: 0 0 1rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line);
+  }
+  #shelves .shelf__h span {
+    color: var(--muted); font-size: var(--step-0); font-family: var(--font-body);
+  }
+
+  #shelves .booklist {
+    list-style: none; margin: 0; padding: 0; display: grid; gap: .85rem;
+  }
+  @media (min-width: 46rem) {
+    #shelves .booklist { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  #shelves .bk {
+    display: flex; gap: 1rem; padding: .85rem;
+    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--surface);
+  }
+  #shelves .bk__cover {
+    width: 60px; height: 90px; object-fit: cover; border-radius: 3px;
+    background: var(--paper-2); flex: 0 0 auto;
+  }
+  #shelves .bk__cover--none {
+    display: grid; place-items: center;
+    font-family: var(--font-display); font-size: 1.6rem; color: var(--muted);
+  }
+  #shelves .bk__body {
+    display: grid; align-content: start; gap: .2rem; min-width: 0; flex: 1 1 auto;
+  }
+  #shelves .bk__title { font-weight: 600; margin: 0; }
+  #shelves .bk__author { font-size: var(--step--1); color: var(--muted); margin: 0; }
+  #shelves .bk__controls {
+    display: flex; gap: .5rem; align-items: center; margin-top: .5rem; flex-wrap: wrap;
+  }
+  #shelves .bk__status {
+    font: inherit; font-size: var(--step--1); padding: .3rem .5rem;
+    border: 1px solid var(--line); border-radius: 6px;
+    background: var(--paper); color: var(--ink);
+  }
+  #shelves .bk__remove {
+    font: inherit; font-size: var(--step--1); color: var(--muted);
+    background: none; border: 0; cursor: pointer; padding: .3rem .2rem;
+    text-decoration: underline;
+  }
+  #shelves .bk__remove:hover { color: var(--accent-ink); }
+</style>

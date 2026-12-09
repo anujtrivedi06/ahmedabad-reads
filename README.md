@@ -133,6 +133,10 @@ setup notice and the rest of the site is unaffected.
 
 Check **Table Editor** afterwards: you should see `profiles` and `attendance`.
 
+Then run `supabase/002_shelves.sql` the same way. That adds `books` and
+`shelf_items`, which power the reading list at `/shelf`. Run the files in
+order — `002` references a trigger function that `schema.sql` defines.
+
 ### 3. Copy the keys
 
 **Project Settings → API**. You need two values:
@@ -194,6 +198,38 @@ URI, then paste the client ID and secret into **Authentication → Providers →
 Google**. The button on `/signin` starts working as soon as it is enabled.
 
 ---
+
+## Reading shelves
+
+Members get a reading list at `/shelf`: search a book, add it, and move it
+between **Want to read**, **Reading now**, **Read** and **Gave up on**.
+
+### Why books come from Open Library
+
+The search box queries [Open Library](https://openlibrary.org) — free, no API
+key, and it allows browser requests directly, so no server is involved.
+
+The real reason is not search, it is **identity**. Each book is stored under
+Open Library's work id (`OL20893680W`), not its title. Without that, three
+members adding the same book by hand produce `Piranesi`, `piranesi` and
+`Piranesi - Susanna Clarke` as three unrelated rows, and the moment you want
+"what has the club read most" or reviews gathered per book, the data is
+already too dirty to answer it. Picking from a canonical list up front is much
+easier than de-duplicating later.
+
+### The two tables
+
+| Table | Holds | Who can write |
+|---|---|---|
+| `books` | one row per title: name, author, cover, year | any member may **add**; nobody may edit or delete |
+| `shelf_items` | which member has which book, and its status | only your own rows |
+
+`books` is append-only on purpose. A title on your shelf may be on twenty
+other shelves, so letting one person rename or delete it would quietly change
+what everyone else sees.
+
+Covers are hotlinked from Open Library rather than copied into this repo —
+they are not ours to redistribute, and git would keep every version forever.
 
 ## Deploying to Cloudflare Pages (free)
 
@@ -286,11 +322,12 @@ npm run preview  # serve the built site
 
 ## Deliberately not here yet
 
-Phase 1 is events only. These were considered and left for later:
+Done so far: events, member accounts, reading shelves. Left for later:
 
 - **RSVP on-site** instead of the Google Form — needs a database (Supabase or
   Cloudflare D1) and a Pages Function. Still free, just not static.
-- **Accounts, reading shelves, reviews** — phase 3.
+- **Reviews** — the next piece. `shelf_items` already has a `rating` column
+  that nothing writes to yet, which is where this starts.
 - **Book lending / swap / sell** — phase 4, and the hard part is social, not technical.
 - **A git-based CMS at `/admin`** (Sveltia) — worth adding the week a second
   person needs to edit. Editors need GitHub accounts and repo access.
